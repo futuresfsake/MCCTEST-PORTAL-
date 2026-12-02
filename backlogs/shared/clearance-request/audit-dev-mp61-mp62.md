@@ -152,7 +152,7 @@ From `trainer/decisions.md`: T-44 (the database keeps the clearance history, app
 
 | ID | Finding | Severity | Suggested action |
 |----|---------|----------|------------------|
-| F-1 | MP-62 F-1 is on `dev`: a request leaves the Registrar's history and "Validated by me" once the Encoder processes it | High (latent until MP-63) | Fix before MP-63 is merged: scope the history by `registrar_validated_by` or the registrar's own history row, not the current status. Add a test |
+| F-1 | MP-62 F-1 is on `dev`: a request leaves the Registrar's history and "Validated by me" once the Encoder processes it | High (latent until MP-63) | Fix before MP-63 is merged: scope the history by `registrar_validated_by` or the registrar's own history row, not the current status. Add a test. **Fix made 2026-12-02** on `fix/MP-62-registrar-history-scope`: CR-21 and CR-4 pass, MP-62 API 58 of 62. Not merged yet |
 | F-2 | MP-62 F-2, F-5 and F-7 are on `dev`: NUL in a remark gives 500 (TECH-07), `remarks: null` gives 400, a missing reason gives 3 messages | Medium and Low | Apply the MP-61 remark rules to the Registrar DTO (null as not sent, refuse NUL, first failing rule only). MP-63 already does this |
 | F-3 | The history migration is not applied to Supabase, so real history rows can still be changed | Medium | Apply `20261205_clearance_history_kept` after approval, with `migrate deploy`, then re-run the read-only checks |
 | F-4 | Jira is behind: MP-61 In Progress, with "24 criteria, 10 test cases" and "automatic checks later" in the description (now 26, 19, and T-45 shows the figures). MP-62 Done with F-1 open | Low | Update MP-61 to the merged state and correct its description. Decide whether MP-62 stays Done |
