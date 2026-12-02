@@ -19,6 +19,8 @@ backlogs/
     notifications/acceptance.md                  — MP-52: Notification Foundation (shared bell, notifications table, live push) (NOT STARTED)
     clearance-request/acceptance.md              — MP-60: Clearance and Certificate Request, student form and pipeline Trainer, Registrar, Encoder (MP-60 part on main, audited 2026-11-30: 17 PASS, 10 PARTIAL, 13 NOT STARTED). 40 criteria, 14 test cases. Audit: shared/clearance-request/audit-dod.md
     clearance-request/audit-dev-mp61-mp62.md     — `dev` before staging, 2026-12-02 on `337d775`: MP-61 and MP-62 together. Ready for staging, not for main: MP-62 F-1 open (High once MP-63 lands), history migration not on Supabase, Jira behind
+    release/audit-staging-2026-12-02.md          — `staging` at `6f6c875`, 2026-12-02: same code as `main`, healthy, no new finding (PR #165, #166)
+    release/audit-logs-2026-12-02.md             — README and push log against Jira, GitHub, branches and Supabase: 10 PRs missing, 9 README rows stale, MP-62 and MP-58 Done in Jira too early
   to-be-discussed.md                           — Open decisions and gaps, with a summary table (photo storage, restock reminder, MP-58, MP-41, MP-42)
   open-items.md                                — Everything still open across MP-41, MP-42, MP-47, MP-49 and the loose ends, one checklist (2026-11-10)
   admin/
