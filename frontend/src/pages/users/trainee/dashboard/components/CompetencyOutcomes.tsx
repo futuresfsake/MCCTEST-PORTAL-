@@ -15,7 +15,7 @@ export default function CompetencyOutcomes({ groups }: { groups: DashboardCompet
       aside={
         outcomes.length > 0 && (
           <p className="text-xs text-slate-500">
-            <span className="font-semibold text-slate-900">{passedCount}</span> of {outcomes.length} passed
+            <span className="font-semibold text-slate-900">{passedCount}</span> of {outcomes.length} Competent
           </p>
         )
       }

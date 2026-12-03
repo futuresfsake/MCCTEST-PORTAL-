@@ -31,9 +31,9 @@ export const ATTENDANCE: Record<AttendanceStatus, ChipStyle> = {
 }
 
 const OUTCOME: Record<OutcomeStatus, ChipStyle> = {
-  PENDING: { label: 'Pending', classes: 'border-amber-200 bg-amber-50 text-amber-800' },
-  PASSED: { label: 'Passed', classes: 'border-green-200 bg-green-50 text-green-800' },
-  FAILED: { label: 'Failed', classes: 'border-red-200 bg-red-50 text-red-800' },
+  PENDING: { label: 'In progress', classes: 'border-amber-200 bg-amber-50 text-amber-800' },
+  PASSED: { label: 'Competent', classes: 'border-green-200 bg-green-50 text-green-800' },
+  FAILED: { label: 'Not Yet Competent', classes: 'border-red-200 bg-red-50 text-red-800' },
   NOT_YET_ASSESSED: { label: 'Not yet assessed', classes: 'border-slate-200 bg-slate-50 text-slate-600' },
 }
 

@@ -44,7 +44,9 @@ export default function ProgramSelector({ enrollments, selectedId, onSelect }: P
                   {formatDateOnly(enrollment.batch.startDate)} – {formatDateOnly(enrollment.batch.endDate)}
                 </span>
                 <span className="font-semibold text-slate-700">
-                  {percentage === null ? '—' : `${percentage}%`} attendance
+                  {percentage === null
+                    ? 'Program hours not set'
+                    : `${percentage}% hours completed`}
                 </span>
               </div>
             </button>

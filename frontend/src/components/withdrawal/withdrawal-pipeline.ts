@@ -1,4 +1,5 @@
 import type { WithdrawalDetail, WithdrawalStatus } from '../../types/withdrawal.type'
+import { formatDateTime as formatSharedDateTime } from '../common/date-format'
 
 // Turns a request's status + history into the four stages the trainee sees.
 // Pure (no React) so the logic can be checked on its own.
@@ -122,16 +123,7 @@ export function formatDate(value: string | null): string {
 }
 
 export function formatDateTime(value: string | null): string {
-  if (!value) return ''
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleString('en-PH', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  })
+  return formatSharedDateTime(value)
 }
 
 /** An amount of pesos as text, always with centavos: "450" and "450.00" both read "PHP 450.00". */

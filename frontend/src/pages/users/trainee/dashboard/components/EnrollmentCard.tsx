@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { DashboardEnrollment } from '../../../../../types/trainee-dashboard.type'
 import { enumLabel, formatDateOnly, formatTime } from '../../../../../components/trainee-information/format'
+import { DateConfirmationLabel } from '../../../../../components/registrar/batches/BatchTable'
 import { BatchStatusChip, EnrollmentStatusChip } from './DashboardChips'
 import { DashboardSection, EmptyState } from './DashboardSection'
 
@@ -43,7 +44,12 @@ export default function EnrollmentCard({ enrollment }: { enrollment: DashboardEn
         <Field label="Batch status">
           <BatchStatusChip status={batch.batchStatus} />
         </Field>
-        <Field label="Start date">{formatDateOnly(batch.startDate)}</Field>
+        <Field label="Start date">
+          {formatDateOnly(batch.startDate)}
+          <span className="mt-0.5 block">
+            <DateConfirmationLabel batch={{ start_date_confirmed_at: batch.startDateConfirmedAt }} />
+          </span>
+        </Field>
         <Field label="End date">{formatDateOnly(batch.endDate)}</Field>
         <Field label="Trainer">{trainer?.name || '—'}</Field>
         <Field label="ID card number">

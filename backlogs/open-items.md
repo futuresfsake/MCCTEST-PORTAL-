@@ -57,13 +57,63 @@ Closed since 2026-11-09: the migration `20261106_trainee_enrollment_transfers` w
 | O-25 | Decide | Keep or retire the old `request_status` | Item 14. MP-49 leaves it at `PENDING` on every finished request. Audit F-11 |
 | O-26 | Do | Update the Jira status and add the release to `push-log.md` once merged | |
 
+## MP-60, Clearance and Certificate Request, trainee side (on `main`, added 2026-11-30)
+
+| ID | Type | Item | Detail |
+|----|------|------|--------|
+| O-38 | Check | Check the deployed site: open Clearance as a test trainee, submit a request and cancel it | Saving a request on Supabase has not been tried. It leaves a real cancelled record and uses a control number |
+| O-39 | Check | Run the UAT scenarios of MP-60 | `shared/clearance-request/uat.md`. Not run |
+| O-40 | Do | Update MP-60 in Jira | It was In Progress on 2026-11-30. The Trainer, Registrar and Encoder steps are MP-61 to MP-63 |
+
+Open questions for MP-60 are items 18, 19 and 20 of `to-be-discussed.md`.
+
+## MP-69 and MP-71, Competency Setup and Grading (MP-69 on `main`, MP-71 in a pull request into `dev`, added 2026-11-30)
+
+On 2026-12-01 the code was separated: MP-69 on `feature/MP-69` (PR #138), MP-71 on `feature/MP-71`, which builds on MP-69.
+
+| ID | Type | Item | Detail |
+|----|------|------|--------|
+| O-41 | Done | Review findings R-1 to R-8 fixed (PR #144, merged into `dev` 2026-12-01). Next: review and merge MP-71 | Review of PR #138, not independent |
+| O-42 | Do | Apply `20261202_grading` to Supabase with the MP-71 merge | `20261201_competency_setup` applied 2026-12-01. Needs the project leader. Checked 2026-12-01: no duplicate results on Supabase (the table is empty), and the migration applied cleanly on a Docker copy of the Supabase structure (`trainer/grading/acceptance.md`, Migration Rehearsal). The final audit (2026-12-01) found the migration is not wrapped in a transaction (O-50, audit F-1): check `trainee_outcome_status` has no duplicate just before applying |
+| O-43 | Done | Get user sign-off on the UAT scenarios (MP-69: 10, MP-71: 5) | MP-69: **signed off by Chelsea Colaljo (project leader), 2026-12-01, 10 of 10 PASS**. MP-71: **signed off by Chelsea Colaljo (project leader), 2026-12-01, 5 of 5 PASS** |
+| O-44 | Check | After release, check grading on the deployed site | Supabase had no ongoing batch on 2026-11-30, so a trainer must start one first |
+| O-45 | Do | Use the shared progress function in the Trainee Dashboard, the Trainer Dashboard (MP-65) and the Trainer clearance (MP-61) | Audit F-8, criterion 38 |
+| O-53 | Do | New ticket: the database refuses to delete enrollments (T-27). A trigger refusing DELETE and TRUNCATE on `enrollments`, in its own branch and migration off `dev` | Decided 2026-12-01. No app code deletes enrollments, batches, trainees or users, so no feature changes. Test on a Docker copy of the Supabase structure first. Needs a Jira ticket |
+| O-54 | Tidy | The Docker test database `mp69_uat` lost the enrollment of UAT-S06 (Grace Torres) in Cookery 2026 Batch A | Removed by a test delete on 2026-12-01 that led to T-27. Dummy data, the UAT is already signed off. Re-enroll her if the database is used again |
+| O-46 | Do | Add unit tests for the rest of the setup service, its routes and the dashboard change | Audit of 2026-12-01, F-3 |
+| O-48 | Done | `20261201_competency_setup` runs in one transaction | Fixed 2026-12-01, F-1 |
+| O-50 | Done | On `feature/MP-71`: merge the fixes of MP-69, make `20261202_grading` all or nothing and answer T-20 | MP-71. Merge of MP-69 done, T-20 answered (T-26). **Done 2026-12-02 (O-57): wrapped in `BEGIN`/`COMMIT`.** Was still open: the migration is not wrapped in a transaction.** Confirmed by the final audit 2026-12-01 as finding F-1 (`trainer/grading/audit-dod.md`): a failure part-way (shown with a duplicate result) leaves the history table and the new column, and Prisma marks the migration as failed, which needs `prisma migrate resolve` and a manual clean-up. Supabase has no result row today, so it cannot fail that way now. Logged, not fixed, by decision of the ticket owner on 2026-12-01. If fixed later: `BEGIN;` and `COMMIT;` as in `20261201_competency_setup` (O-48), before O-42, then re-run the migration checks on a throwaway database |
+| O-49 | Done | PR #138 pushed, retitled and merged into `dev` on 2026-12-01 | `6397f54` |
+| O-51 | Done | Project leader's approval of the applied migration recorded | chlseacllj, 2026-12-01 (T-24) |
+| O-52 | Do | Release `staging` to `main`, then check the deployed Competencies page and Trainee Dashboard | Cleared by the final audit of `staging` (`2a45c31`), 2026-12-01 |
+| O-47 | Do | Move MP-69 and MP-71 in Jira when PR #138 is merged and accepted | Split in Jira on 2026-11-30: MP-69 In Progress, MP-71 To Do |
+
+Open questions for MP-69 and MP-71 are item 21 of `to-be-discussed.md`.
+
+## MP-67, Trainer Attendance (PR #151 into `dev`, added 2026-12-02)
+
+| ID | Type | Item | Detail |
+|----|------|------|--------|
+| O-55 | Done | The database did not protect `attendance_history` | Decided 2026-12-02 by the project leader (T-42): the database must block changes. Built in MP-67 as migration `20261204_attendance_history_kept` and checked on a throwaway database (`trainer/attendance/audit-dod.md` section 12). Not applied to Supabase |
+| O-56 | Tidy | Decision IDs T-28 and T-29 are used twice | On `feature/MP-67` they are attendance decisions. On `feature/MP61-trainer-clearance-validation` they are the clearance remark limit and the protected clearance history. Renumber the MP-61 ones when the second branch merges |
+
+## `dev` before staging, MP-67 and MP-71 (added 2026-12-02, `trainer/audit-dev-pre-staging-mp67-mp71.md`)
+
+| ID | Type | Item | Detail |
+|----|------|------|--------|
+| O-57 | Done | Wrap `20261123_trainer_attendance` and `20261202_grading` in `BEGIN`/`COMMIT` before they reach Supabase | **Done 2026-12-02, decided by the project leader: wrapped before Supabase (`fix/migration-transactions`). Retested: a failure at the last index of either file now leaves nothing behind, the rerun works, and `migrate deploy` from the Supabase state applies all three.** R-11. Shown on `dev`: `20261202` failing at its unique index leaves a type, a column and a table behind. Same gap in `20261123` (new). Neither is applied anywhere shared yet. Supersedes the open part of O-50 |
+| O-58 | Done | Round the suggested session hours to the 0.25 step | **Done 2026-12-02.** R-3, MP-67 AT-12 back to PASS. 08:00 to 11:50 suggests 3.83 and the save is refused. No Supabase schedule is affected today |
+| O-59 | Done | The attendance page keeps "today" from when it was opened | **Done 2026-12-02.** R-4, MP-67 AT-21 back to PASS. Past midnight the reason box is hidden while the server requires it. Compute Manila today when needed |
+| O-60 | Do | Low findings of the `dev` code review | R-2 (save after end date, missing days), R-5 (dashboard loads all attendance), R-6 (grading locks before ownership), R-7 (no attempt row for older results), R-8 (withdrawn remark compare), R-9 (migration name order), R-10 (0 program hours) |
+| O-61 | Done | Apply the three migrations to Supabase before `dev` goes to `staging` | **Done 2026-12-02, approved by the project leader: `prisma migrate deploy` from `dev` at `b7bf40a`. All three recorded as finished, row level security on every table, six history triggers, TRUNCATE refused on both new history tables.** Needs the project leader. Right before: `training_session`, `attendance`, `trainee_outcome_status` empty or without duplicates (all 0 on 2026-12-02). Then check row level security and the three history triggers |
+
 ## Tracked elsewhere (existing)
 
 | ID | Type | Item | Detail |
 |----|------|------|--------|
 | O-27 | Do | TECH-01 to TECH-05 and SEC-02 | See `README.md` (Technical Debt). TECH-05 is the ID card number clash that returns a 500 |
 | O-36 | Do | Escape `%` and `_` in the search of the withdrawal lists (and check the other searches that use `contains`) | TECH-06, found in the audit of `dev` before staging |
-| O-28 | Decide | Supabase row level security is off on every table | Item 10 |
+| O-28 | Do | Supabase row level security: turned on 2026-11-30 (SEC-03). Still to do: call the REST API with the anon key and confirm it returns nothing | Item 10, `technical/row-level-security` |
 | O-29 | Do | Make sure the build and CI run `prisma generate` before `tsc` | The generated client is git-ignored, so `tsc` fails on a fresh checkout until it runs |
 | O-30 | Do | Update the dev tools that `npm audit` now flags | Audit F-17 (MP-42): backend 28 and frontend 10 advisories, none high or critical, all in test and lint tools. `npm audit --omit=dev` is 0. Most fixes are major upgrades, so test them first. Do not run `npm audit fix --force` |
 | O-31 | Check | If a separate staging or production database is ever used, run `npx prisma migrate deploy` there | Today there is one Supabase project and all 14 migrations are applied |

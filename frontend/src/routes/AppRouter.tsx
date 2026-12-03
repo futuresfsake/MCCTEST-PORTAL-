@@ -20,12 +20,19 @@ import AdminImportDataPage from '../pages/users/admin/import-data/AdminImportDat
 import TrainerDashboard from '../pages/users/trainer/TrainerDashboard'
 import TrainerAnnouncementsPage from '../pages/users/trainer/announcements/TrainerAnnouncementsPage'
 import TrainerWithdrawalPage from '../pages/users/trainer/withdrawal/TrainerWithdrawalPage'
+import TrainerClearancePage from '../pages/users/trainer/clearance/TrainerClearancePage'
+import TrainerAttendancePage from '../pages/users/trainer/attendance/TrainerAttendancePage'
+import TrainerClassesPage from '../pages/users/trainer/classes/TrainerClassesPage'
+import TrainerGradesPage from '../pages/users/trainer/grades/TrainerGradesPage'
+import TrainerCompetenciesPage from '../pages/users/trainer/competencies/TrainerCompetenciesPage'
 
 import TraineeDashboard from '../pages/users/trainee/dashboard/TraineeDashboard'
 import TraineeAnnouncementsPage from '../pages/users/trainee/announcements/TraineeAnnouncementsPage'
 import WithdrawalPage from '../pages/users/trainee/withdrawal/WithdrawalPage'
 import WithdrawalDetailPage from '../pages/users/trainee/withdrawal/WithdrawalDetailPage'
 import TraineeProfilePage from '../pages/users/trainee/profile/TraineeProfilePage'
+import ClearancePage from '../pages/users/trainee/clearance/ClearancePage'
+import ClearanceDetailPage from '../pages/users/trainee/clearance/ClearanceDetailPage'
 import EncoderDashboard from '../pages/users/encoder/EncoderDashboard'
 import EncoderAnnouncementsPage from '../pages/users/encoder/announcements/EncoderAnnouncementsPage'
 
@@ -37,6 +44,7 @@ const RegistrarPaymentsPage = lazy(() => import('../pages/users/registrar/Regist
 const AdminRequirementsPage = lazy(() => import('../pages/users/admin/requirements/AdminRequirementsPage'))
 const RegistrarRequirementsPage = lazy(() => import('../pages/users/registrar/requirements/RegistrarRequirementsPage'))
 const RegistrarWithdrawalPage = lazy(() => import('../pages/users/registrar/withdrawal/RegistrarWithdrawalPage'))
+const RegistrarClearancePage = lazy(() => import('../pages/users/registrar/clearance/RegistrarClearancePage'))
 const AdminWithdrawalPage = lazy(() => import('../pages/users/admin/withdrawal/AdminWithdrawalPage'))
 const RegistrarUniformDistributionPage = lazy(() => import('../pages/users/registrar/uniform-distribution/RegistrarUniformDistributionPage'),)
 
@@ -287,6 +295,17 @@ return ( <Routes>
   />
 
   <Route
+    path="/registrar/clearance-requests"
+    element={
+      <ProtectedRoute allowedRoles={['REGISTRAR']}>
+        <Suspense fallback={<div className="p-6 text-sm text-slate-500">Loading clearance requests...</div>}>
+          <RegistrarClearancePage />
+        </Suspense>
+      </ProtectedRoute>
+    }
+  />
+
+  <Route
     path="/registrar/uniform-distribution"
     element={
       <ProtectedRoute allowedRoles={['REGISTRAR']}>
@@ -358,6 +377,15 @@ return ( <Routes>
     }
   />
 
+  <Route
+    path="/trainer/attendance"
+    element={
+      <ProtectedRoute allowedRoles={['TRAINER']}>
+        <TrainerAttendancePage />
+      </ProtectedRoute>
+    }
+  />
+
   {/* Trainee Information: encoder sees all trainees, view-only */}
   <Route
     path="/encoder/trainees"
@@ -378,10 +406,45 @@ return ( <Routes>
 
   {/* Trainee Information (MP-24): trainer sees only their own batches' trainees */}
   <Route
+    path="/trainer/classes"
+    element={
+      <ProtectedRoute allowedRoles={['TRAINER']}>
+        <TrainerClassesPage />
+      </ProtectedRoute>
+    }
+  />
+
+  <Route
+    path="/trainer/competencies"
+    element={
+      <ProtectedRoute allowedRoles={['TRAINER']}>
+        <TrainerCompetenciesPage />
+      </ProtectedRoute>
+    }
+  />
+
+  <Route
+    path="/trainer/grades"
+    element={
+      <ProtectedRoute allowedRoles={['TRAINER']}>
+        <TrainerGradesPage />
+      </ProtectedRoute>
+    }
+  />
+
+  <Route
     path="/trainer/withdrawal-requests"
     element={
       <ProtectedRoute allowedRoles={['TRAINER']}>
         <TrainerWithdrawalPage />
+      </ProtectedRoute>
+    }
+  />
+  <Route
+    path="/trainer/clearance-requests"
+    element={
+      <ProtectedRoute allowedRoles={['TRAINER']}>
+        <TrainerClearancePage />
       </ProtectedRoute>
     }
   />
@@ -448,6 +511,24 @@ return ( <Routes>
     element={
       <ProtectedRoute allowedRoles={['TRAINEE']}>
         <WithdrawalDetailPage />
+      </ProtectedRoute>
+    }
+  />
+
+  <Route
+    path="/trainee/clearance-requests"
+    element={
+      <ProtectedRoute allowedRoles={['TRAINEE']}>
+        <ClearancePage />
+      </ProtectedRoute>
+    }
+  />
+
+  <Route
+    path="/trainee/clearance-requests/:id"
+    element={
+      <ProtectedRoute allowedRoles={['TRAINEE']}>
+        <ClearanceDetailPage />
       </ProtectedRoute>
     }
   />

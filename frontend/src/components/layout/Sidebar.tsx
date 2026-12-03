@@ -186,7 +186,7 @@ const sidebarConfig: Record<
             icon: 'fa-solid fa-layer-group',
           },
           {
-            label: 'Class Records',
+            label: 'Class Management',
             path: '/trainer/classes',
             icon: 'fa-solid fa-users-rectangle',
           },
@@ -201,7 +201,12 @@ const sidebarConfig: Record<
             icon: 'fa-solid fa-chart-line',
           },
           {
-            label: 'Grades & Competencies',
+            label: 'Competencies',
+            path: '/trainer/competencies',
+            icon: 'fa-solid fa-list-check',
+          },
+          {
+            label: 'Grading',
             path: '/trainer/grades',
             icon: 'fa-solid fa-clipboard-check',
           },
@@ -209,6 +214,11 @@ const sidebarConfig: Record<
             label: 'Withdrawal Requests',
             path: '/trainer/withdrawal-requests',
             icon: 'fa-solid fa-right-from-bracket',
+          },
+          {
+            label: 'Clearance',
+            path: '/trainer/clearance-requests',
+            icon: 'fa-solid fa-file-circle-check',
           },
         ],
       },
@@ -302,7 +312,7 @@ const sidebarConfig: Record<
         items: [
           {
             label: 'Clearance',
-            path: '/trainee/clearance',
+            path: '/trainee/clearance-requests',
             icon: 'fa-solid fa-clipboard-check',
           },
           {
@@ -450,7 +460,7 @@ const sidebarConfig: Record<
           },
           {
             label: 'Clearance',
-            path: '/registrar/clearance',
+            path: '/registrar/clearance-requests',
             icon: 'fa-solid fa-clipboard-check',
           },
           {

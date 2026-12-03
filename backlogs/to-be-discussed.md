@@ -188,7 +188,7 @@ Items that need a team decision before they become a ticket or a backlog.
 |-------|-------|
 | **Related** | Withdrawal pre-staging audit A-2 (`shared/withdrawal/audit-pre-staging.md`). Affects all 38 `public` tables, including `users` |
 | **Added** | 2026-11-04 |
-| **Status** | OPEN GAP, needs confirming |
+| **Status** | RESOLVED 2026-11-30: applied to Supabase (`technical/row-level-security`). The anon key check is still open |
 
 **Question:** Row level security (RLS) is off on all 38 tables in `public`. Is the Supabase REST API able to read or write them?
 
@@ -310,6 +310,100 @@ Items that need a team decision before they become a ticket or a backlog.
 
 ---
 
+## 18. MP-60: an open clearance request whose enrollment is withdrawn or dropped
+
+| Field | Value |
+|-------|-------|
+| **Related** | MP-60 audit F-2 (`shared/clearance-request/audit-dod.md`), MP-61 |
+| **Added** | 2026-11-27 |
+| **Status** | OPEN GAP, to be answered before MP-61 |
+
+A program change, an approved withdrawal or a dropped enrollment leaves the clearance request open. The trainee can cancel only while it is `PENDING_VALIDATION`, and nothing stops the later steps.
+
+**Checked 2026-11-30:** after an Admin Change Program the old enrollment was `WITHDRAWN` and its request was still `PENDING_VALIDATION`.
+
+| Option | Effect |
+|--------|--------|
+| A | Cancel the open request automatically and write a history row |
+| B | Block the withdrawal or program change while a request is open |
+| C | Let it continue and warn the validators |
+
+**Answer:** to be answered.
+
+## 19. MP-60: should a submitted clearance form keep a copy of the trainee information
+
+| Field | Value |
+|-------|-------|
+| **Related** | MP-60 audit F-3 (`shared/clearance-request/audit-dod.md`) |
+| **Added** | 2026-11-27 |
+| **Status** | OPEN GAP, to be answered before MP-61 |
+
+The form is not saved with the request. It reads the name, address, contact number, batch and trainer from the current records, so a submitted or released request and its claim stub can show newer values than at submit.
+
+**Checked 2026-11-30** through the running application on a local database, on a submitted request:
+
+| Change after submit | Does the submitted form change? |
+|---------------------|---------------------------------|
+| The trainee edits the contact number and address in the profile | Yes, it shows the new values |
+| Admin Change Batch (same program) | Yes, it shows the new batch and trainer |
+| Admin Change Program | No. The request stays on the old, now withdrawn, enrollment and keeps its batch and trainer (see item 18) |
+
+Name changes and a claim stub after release were not tried. From the code they read the same current records.
+
+| Option | Effect |
+|--------|--------|
+| A | The form does not change after submit: save a copy at submit (needs new columns and a migration) |
+| B | Keep reading the current records |
+
+**Answer:** to be answered.
+
+---
+
+## 20. MP-60: what should fill "Date completed" after a trainer closes a batch
+
+| Field | Value |
+|-------|-------|
+| **Related** | MP-60 audit F-16 (`shared/clearance-request/audit-dod.md`), MP-66, decision D-12 (`registrar/decisions.md`) |
+| **Added** | 2026-11-30 |
+| **Status** | OPEN GAP, to be answered before MP-61 |
+
+The clearance form shows "Date completed" (the batch end date) only when the enrollment is `COMPLETED`. When a trainer closes a batch the enrollment stays `ENROLLED` (D-12), and nothing in Class Management sets `COMPLETED`, so the field stays empty.
+
+**Checked 2026-11-30** on a local database: after the trainer closed the batch, the submitted form showed the enrollment as `ENROLLED` with no date completed.
+
+| Option | Effect |
+|--------|--------|
+| A | Use the closed batch's end date |
+| B | Wait for a later step that marks the enrollment `COMPLETED` |
+
+**Answer:** to be answered.
+
+---
+
+## 21. MP-69 and MP-71: open questions on grades and competencies
+
+| Field | Value |
+|-------|-------|
+| **Related** | Audits `trainer/grades-competencies/audit-dod.md`, `trainer/grades-competencies/audit-dod-branch-2026-12-01.md` and `trainer/grades-competencies/audit-dod-combined-2026-11-30.md`. MP-69: rows 1, 3, 5, 8 to 10. MP-71: rows 2, 4, 6, 7, 11 |
+| **Added** | 2026-11-30 |
+| **Status** | OPEN GAP, to be answered before the release |
+
+| # | Question | Built as | Answer |
+|---|----------|----------|--------|
+| 1 | How long may a unit code be? | 20 characters (fixes audit F-11) | Answered 2026-12-01: up to 20 |
+| 2 | Can grades be corrected after a batch is closed? | No, read-only | To be answered |
+| 3 | Must an Admin approve a trainer's list before it is used? | No | To be answered |
+| 4 | Is printing or exporting the grade sheet needed? | CSV export planned (GR-31 to GR-36) | Answered 2026-12-01: export as CSV; printing not needed for now |
+| 5 | Must the setup history survive the deletion of a program? | The program cannot be deleted while it has history | Answered 2026-12-01: history is not deleted |
+| 6 | Does a started assessment (In progress) need a date? | Yes, the method is optional (D-1) | To be answered |
+| 7 | Is a reason needed when Competent changes to In progress, as well as to Not Yet Competent? | Yes (D-2) | To be answered |
+| 8 | Refuse a reorder made from an old list? | Last save wins | Answered 2026-12-01: that is fine |
+| 9 | Must the database block deleting history? | The database blocks it | Answered 2026-12-01: yes, it is crucial for auditing |
+| 10 | Are codes that differ only in case the same code? | Yes | Answered 2026-12-01: engineering decision, the same code |
+| 11 | Protect the attempt history of an enrollment from deletion too? | Yes | To be answered on MP-71 |
+
+---
+
 ## Gap Summary (all open gaps on 2026-11-09)
 
 | Gap | Ticket | Where logged |
@@ -337,3 +431,7 @@ Items that need a team decision before they become a ticket or a backlog.
 | Must the admin give a reason to reject | MP-49 | item 15 |
 | Copy the trainee's reason into `exit_reason` on approval | MP-49 | item 16 |
 | MP-42 program change while a withdrawal request is open | MP-42, MP-49 | item 17 |
+| Open clearance request after the enrollment is withdrawn or dropped | MP-60, MP-61 | item 18 |
+| Keep a copy of the trainee information on a submitted clearance form | MP-60 | item 19 |
+| What fills "Date completed" after a trainer closes a batch | MP-60, MP-66 | item 20 |
+| Grades and competencies: code length, closed batches, approval, export, history on delete, two rules made while building | MP-69, MP-71 | item 21 |

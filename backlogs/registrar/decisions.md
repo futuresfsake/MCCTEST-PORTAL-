@@ -23,6 +23,7 @@ A structured record of decisions that affect the Registrar, with the reason for 
 | D-09 | 2026-11-06 | MP-47, MP-49 | The registrar checks finances and documents only (two ticks) and sees whether the enrollment fee is paid. ID surrendered moves to the Admin sign-off. Built in MP-47 | DECIDED |
 | D-10 | 2026-11-06 | MP-47 | The registrar reads the trainee's payment history in a pop-up from the Enrollment fee box, read only, without leaving the page | DECIDED |
 | D-11 | 2026-11-06 | MP-47 | Only the functional code is committed: the unit tests are kept in a local stash, and no test data or reference notes are in the code | DECIDED |
+| D-12 | 2026-11-30 | MP-66 | Closing a batch leaves its enrollments `ENROLLED`. The effect on later enrollments is accepted | DECIDED |
 
 ---
 
@@ -411,6 +412,31 @@ The commit contains only the code the feature needs, and the backlog text. It do
 **Consequences**
 - The registrar step has no unit tests in the repository (audit finding, as F-9 was for MP-43). Its behaviour was checked by 109 requests against a throwaway database instead.
 - The backend suite in the repository stays at the 102 tests that existed before.
+
+---
+
+## D-12. Closing a batch leaves the enrollments ENROLLED
+
+| Field | Value |
+|-------|-------|
+| **ID** | D-12 |
+| **Date** | 2026-11-30 |
+| **Ticket** | MP-66 (Trainer Class Management) |
+| **Status** | DECIDED by the owner |
+| **Registrar impact** | A trainee of a closed batch still counts as actively enrolled, so some new enrollments are refused |
+| **Supersedes / Superseded by** | None. Answers open question 5 of `trainer/class-management/acceptance.md` |
+
+**Context**
+Only the trainer closes a batch. Closing changes the batch status and history, and sets a future end date to today. The enrollment rule counts `PENDING` and `ENROLLED` as active whatever the batch status or dates.
+
+**Decision**
+Closing a batch does not change any enrollment. The trainees stay `ENROLLED`, and this behaviour is accepted.
+
+**Consequences**
+- A trainee of a closed batch is refused another batch of the same program (checked on a local database, 2026-11-30).
+- By the same rule a trainee in a closed accredited batch should be refused every other accredited program (read in the code, not tested).
+- The schedule overlap check no longer blocks, because the end date of a closed batch is not in the future.
+- Completion stays with clearance and graduation.
 
 ---
 

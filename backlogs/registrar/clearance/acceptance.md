@@ -4,13 +4,24 @@
 |-------|-------|
 | **Jira** | MP-62 |
 | **Type** | Feature (Registrar page and endpoints, on top of the shared clearance module) |
-| **Status** | NOT STARTED |
-| **Assignee** | Chelsea Cllj (Jira default, reassign if needed) |
+| **Status** | IMPLEMENTED (validation partial) |
+| **Assignee** | Vince Jon Gonzalez (Jira default, reassign if needed) |
 | **Depends on** | MP-60 (the form, the status values, `clearance_status_history`, the shared service), MP-61 (the Trainer step that feeds this one), MP-25 and MP-47 (payment history), MP-43 (requirements checklist), MP-53 (uniform distribution, for the info line). The Registrar step of the withdrawal (MP-47) is the pattern to copy |
 | **Related** | The Encoder step (MP-63) |
 | **Interface** | Registrar: `/registrar/clearance-requests`. "Clearance" sidebar link |
 | **Overview** | `shared/clearance-request/acceptance.md` (CL-23 to CL-26 there are the short version of this file) |
 | **Added** | 2026-11-23 |
+
+## Implementation and Verification Summary
+
+- **Acceptance criteria:** 22/24 Done, 2/24 Partial (CR-19 and CR-24), 0 Deferred.
+- **Automated checks:** 38/38 focused backend tests passed; backend and frontend
+  builds and targeted lint passed.
+- **UAT:** 0/3 scenarios run. Live PostgreSQL concurrency and end-to-end workflow
+  verification remain outstanding.
+- **Partial criteria:** CR-19 depends on the out-of-scope Encoder step (MP-63).
+  CR-24 remains partial until the UAT and integration checks are completed.
+- **Database safety:** No MP-62 migration or database writes were run.
 
 ---
 
@@ -113,55 +124,55 @@ The Registrar confirms three things. **All three must be confirmed to validate.*
 
 | # | Criteria | Status | Notes |
 |---|---------|--------|-------|
-| CR-1 | A registrar can open `/registrar/clearance-requests`. The Registrar sidebar has a "Clearance" link | NOT STARTED | |
-| CR-2 | Trainee, trainer, encoder and admin get 403 from every Registrar endpoint and cannot open the page. Every endpoint returns 401 without a token | NOT STARTED | |
-| CR-3 | The registrar sees all requests (no batch scope). Responses never include `password_hash`, and show only what the form and the checks need (no parents, beneficiary or insurance data) | NOT STARTED | |
+| CR-1 | A registrar can open `/registrar/clearance-requests`. The Registrar sidebar has a "Clearance" link | IMPLEMENTED | |
+| CR-2 | Trainee, trainer, encoder and admin get 403 from every Registrar endpoint and cannot open the page. Every endpoint returns 401 without a token | IMPLEMENTED | |
+| CR-3 | The registrar sees all requests (no batch scope). Responses never include `password_hash`, and show only what the form and the checks need (no parents, beneficiary or insurance data) | IMPLEMENTED | |
 
 ### The List
 
 | # | Criteria | Status | Notes |
 |---|---------|--------|-------|
-| CR-4 | The default view is "Waiting for me" (`TRAINER_VALIDATED`), oldest request first. A status filter shows All, Waiting, Validated by me and Rejected by me | NOT STARTED | |
-| CR-5 | The list has program and batch filters (a batch only lists the selected program's batches), a name, system ID or control number search where every word must match, and paging. All kept in the URL | NOT STARTED | |
-| CR-6 | Each row shows control number, trainee name and system ID, program, batch, certificate requested, date requested and status | NOT STARTED | |
-| CR-7 | Loading, empty ("No requests are waiting for you") and error states are shown | NOT STARTED | |
+| CR-4 | The default view is "Waiting for me" (`TRAINER_VALIDATED`), oldest request first. A status filter shows All, Waiting, Validated by me and Rejected by me | IMPLEMENTED | |
+| CR-5 | The list has program and batch filters (a batch only lists the selected program's batches), a name, system ID or control number search where every word must match, and paging. All kept in the URL | IMPLEMENTED | |
+| CR-6 | Each row shows control number, trainee name and system ID, program, batch, certificate requested, date requested and status | IMPLEMENTED | |
+| CR-7 | Loading, empty ("No requests are waiting for you") and error states are shown | IMPLEMENTED | |
 
 ### The Side Panel
 
 | # | Criteria | Status | Notes |
 |---|---------|--------|-------|
-| CR-8 | The panel shows the whole form read-only: control number, trainee information, certificates requested (with the "Other" text), purpose, the student's certification date and the date requested | NOT STARTED | |
-| CR-9 | The panel shows the Trainer's validation: who, when, the remark and the four checks | NOT STARTED | |
-| CR-10 | The panel shows the trainee's payment history (OR number, date, amount, reason, method), reusing the code behind the MP-47 pop-up | NOT STARTED | |
-| CR-11 | The panel shows the requirements checklist (MP-43) and the uniform and ID distribution status (MP-53), read-only | NOT STARTED | Information only |
-| CR-12 | The panel shows the approval progress (Trainer, Registrar, Encoder, Release) and the history with who, when and any remark | NOT STARTED | |
+| CR-8 | The panel shows the whole form read-only: control number, trainee information, certificates requested (with the "Other" text), purpose, the student's certification date and the date requested | IMPLEMENTED | |
+| CR-9 | The panel shows the Trainer's validation: who, when, the remark and the four checks | IMPLEMENTED | |
+| CR-10 | The panel shows the trainee's payment history (OR number, date, amount, reason, method), reusing the code behind the MP-47 pop-up | IMPLEMENTED | |
+| CR-11 | The panel shows the requirements checklist (MP-43) and the uniform and ID distribution status (MP-53), read-only | IMPLEMENTED | Information only |
+| CR-12 | The panel shows the approval progress (Trainer, Registrar, Encoder, Release) and the history with who, when and any remark | IMPLEMENTED | |
 
 ### Validate and Reject
 
 | # | Criteria | Status | Notes |
 |---|---------|--------|-------|
-| CR-13 | Validate needs all three checks true: ID surrendered, fees settled, documents submitted. The Validate button stays disabled until they are ticked. The API returns 400 if any is false or missing, and nothing changes | NOT STARTED | Open question 1 |
-| CR-14 | Remarks are optional on validate and have a length limit. A reason is **required on reject** (400 without one) | NOT STARTED | Same rule as MP-47 |
-| CR-15 | Validate sets `REGISTRAR_VALIDATED` and the clearance status `CLEARED`, and saves `surrendered_id`, `finances_cleared`, `documents_submitted`, who, when and the remark. The client cannot set the status, another registrar as the validator, or the Trainer or Encoder fields | NOT STARTED | |
-| CR-16 | Reject sets `REJECTED` and the clearance status `NOT_CLEARED`, and saves the reason and who and when. The checks do not have to be ticked. The trainee sees the reason | NOT STARTED | |
-| CR-17 | The registrar can act only when the status is `TRAINER_VALIDATED`. `PENDING_VALIDATION` (the Trainer has not acted yet), `REGISTRAR_VALIDATED`, `PROCESSED`, `RELEASED`, `REJECTED` and `CANCELLED` return 400 and change nothing | NOT STARTED | The Trainer cannot be skipped |
-| CR-18 | Validate and Reject each have a confirm step. Reject cannot be confirmed without a reason | NOT STARTED | |
-| CR-19 | After a validate, the request leaves "Waiting for me", the Encoder can see it, and the trainee's progress moves to the Encoder stage | NOT STARTED | |
+| CR-13 | Validate needs all three checks true: ID surrendered, fees settled, documents submitted. The Validate button stays disabled until they are ticked. The API returns 400 if any is false or missing, and nothing changes | IMPLEMENTED | Open question 1 |
+| CR-14 | Remarks are optional on validate and have a length limit. A reason is **required on reject** (400 without one) | IMPLEMENTED | Same rule as MP-47 |
+| CR-15 | Validate sets `REGISTRAR_VALIDATED` and the clearance status `CLEARED`, and saves `surrendered_id`, `finances_cleared`, `documents_submitted`, who, when and the remark. The client cannot set the status, another registrar as the validator, or the Trainer or Encoder fields | IMPLEMENTED | |
+| CR-16 | Reject sets `REJECTED` and the clearance status `NOT_CLEARED`, and saves the reason and who and when. The checks do not have to be ticked. The trainee sees the reason | IMPLEMENTED | |
+| CR-17 | The registrar can act only when the status is `TRAINER_VALIDATED`. `PENDING_VALIDATION` (the Trainer has not acted yet), `REGISTRAR_VALIDATED`, `PROCESSED`, `RELEASED`, `REJECTED` and `CANCELLED` return 400 and change nothing | IMPLEMENTED | The Trainer cannot be skipped |
+| CR-18 | Validate and Reject each have a confirm step. Reject cannot be confirmed without a reason | IMPLEMENTED | |
+| CR-19 | After a validate, the request leaves "Waiting for me", the Encoder can see it, and the trainee's progress moves to the Encoder stage | PARTIAL | Encoder transition is supported by status; MP-63 UI/processing is out of scope |
 
 ### The Logs and the History Table
 
 | # | Criteria | Status | Notes |
 |---|---------|--------|-------|
-| CR-20 | Every validate or reject writes one `clearance_status_history` row (old status, new status, the registrar, the time, the remark) in the same transaction as the change. If any part fails, none is saved | NOT STARTED | |
-| CR-21 | The Request history table lists only the requests this registrar already validated or rejected, newest first, with its own search and status filter kept in the URL. A decided request does not disappear. Opening one shows the timeline and no Validate or Reject buttons | NOT STARTED | Same pattern as MP-48 TR-11 and TR-12 |
-| CR-22 | The registrar can read the history of any request. No endpoint edits or deletes a history row | NOT STARTED | Append-only by convention, not by the database |
+| CR-20 | Every validate or reject writes one `clearance_status_history` row (old status, new status, the registrar, the time, the remark) in the same transaction as the change. If any part fails, none is saved | IMPLEMENTED | |
+| CR-21 | The Request history table lists only the requests this registrar already validated or rejected, newest first, with its own search and status filter kept in the URL. A decided request does not disappear. Opening one shows the timeline and no Validate or Reject buttons | IMPLEMENTED | Same pattern as MP-48 TR-11 and TR-12 |
+| CR-22 | The registrar can read the history of any request. No endpoint edits or deletes a history row | IMPLEMENTED | Append-only by convention, not by the database |
 
 ### Concurrency and Quality
 
 | # | Criteria | Status | Notes |
 |---|---------|--------|-------|
-| CR-23 | Two registrars acting on the same request at the same moment (two validates, or a validate and a reject), or one registrar in two tabs: exactly one wins, the other gets 400, and the history matches the final status | NOT STARTED | Conditional update on the current status |
-| CR-24 | Backend and frontend lint, type-check and build pass with 0 problems. Unit tests cover validate, reject, a missing check, a missing reason, every wrong status (including skipping the Trainer) and concurrency. The Registrar withdrawal page, the payments page and their tests are not affected | NOT STARTED | |
+| CR-23 | Two registrars acting on the same request at the same moment (two validates, or a validate and a reject), or one registrar in two tabs: exactly one wins, the other gets 400, and the history matches the final status | IMPLEMENTED | Conditional update implemented; live PostgreSQL race test not run |
+| CR-24 | Backend and frontend lint, type-check and build pass with 0 problems. Unit tests cover validate, reject, a missing check, a missing reason, every wrong status (including skipping the Trainer) and concurrency. The Registrar withdrawal page, the payments page and their tests are not affected | PARTIAL | Backend/frontend builds and focused tests passed; end-to-end UAT not run |
 
 ---
 

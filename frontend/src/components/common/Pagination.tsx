@@ -4,7 +4,8 @@ type PaginationProps = {
   total: number;
   totalPages: number;
   onPageChange: (page: number) => void;
-  onLimitChange: (limit: number) => void;
+  /** Leave out to hide the "Rows" picker, for a list with a fixed page size. */
+  onLimitChange?: (limit: number) => void;
 };
 
 const PAGE_SIZES = [10, 20, 50];
@@ -39,6 +40,8 @@ export function Pagination({
         <span>
           Showing <span className="font-semibold text-slate-900">{start}</span>–<span className="font-semibold text-slate-900">{end}</span> of <span className="font-semibold text-slate-900">{total}</span>
         </span>
+        {onLimitChange && (
+        <>
         <span className="hidden h-4 w-px bg-slate-200 sm:block" />
         <span className="hidden items-center gap-1.5 sm:flex">
           <label htmlFor="page-size" className="text-xs text-slate-400">Rows</label>
@@ -52,6 +55,8 @@ export function Pagination({
             {PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
           </select>
         </span>
+        </>
+        )}
       </div>
 
       <div className="flex items-center gap-1">

@@ -32,6 +32,8 @@ export interface DashboardEnrollment {
     batchStatus: batch_status_enum;
     startDate: string;
     endDate: string;
+    /** Null while the dates are still planned. */
+    startDateConfirmedAt: string | null;
   };
   trainer: { name: string } | null;
 }
@@ -47,6 +49,8 @@ export interface DashboardAttendanceRecord {
 export interface DashboardAttendance {
   counts: Record<attendance_status_enum, number>;
   totalSessions: number;
+  hoursCompleted: number;
+  totalTrainingHours: number | null;
   attendancePercentage: number | null;
   recent: DashboardAttendanceRecord[];
 }

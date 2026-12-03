@@ -1,22 +1,16 @@
-# Trainer: Grades and Competencies (Per-Program Setup and Grading)
+# Trainer: Competency Setup (Per-Program Competencies and Learning Outcomes)
 
 | Field | Value |
 |-------|-------|
 | **Jira** | MP-69 |
-| **Type** | Feature (new Trainer page, new endpoints, one migration) |
-| **Status** | NOT STARTED |
-| **Assignee** | Chelsea Cllj (Jira default, reassign if needed) |
-| **Route** | `/trainer/grades` (the sidebar link "Grades" exists, the page does not) |
-| **Backend** | `/api/trainer/competencies` (setup) and `/api/trainer/grades` (grading), both new |
-| **Requirement** | FUNC-007 (competency and outcome tracking), REQ-4.7 in the capstone paper |
-| **Depends on** | Class Management (MP-66, the batch status) |
-| **Feeds** | Trainer Dashboard (MP-65, progress snapshot), Trainee Dashboard (MP-30, already reads these tables), Trainer clearance (MP-61, "assessments are done") |
-| **Closes** | The items "staff can define competencies and learning outcomes" and "a trainer can record an outcome status" in `trainee/dashboard-data-gaps/acceptance.md` (MP-30 follow-up) |
-| **Decided 2026-11-23** | The **trainer** defines the competencies and learning outcomes of the program. Grading is **Competent or Not Yet Competent per learning outcome**, no numeric scores. The trainer records the **assessment method** (written, practical, oral) per result. A Not Yet Competent trainee can be **reassessed any time**, and **every attempt is kept** |
-| **Wording decided 2026-11-23** | The two results are shown as **Competent** and **NYC** (Not Yet Competent) |
-| **Shared list decided 2026-11-23** | Option 1: **one shared list per program** for all batches and trainers of that program, **with the protections** (no delete after results, retire instead, setup history, impact warning, stale-edit check) |
-| **Data entry decided 2026-11-23** | **The trainer types the competencies and outcomes by hand**, at their own pace. Every entry is logged in the setup history so it can feed **future suggestions and a spreadsheet import**. No import and no AI retrieval in this ticket |
-| **TBA (to be announced)** | Four things are not decided: whether the Admin must **approve** a trainer's setup, **printing or exporting** the grade sheet, whether grades can be **corrected after the batch is closed**, and whether `competency_code` (10 characters) fits real TESDA unit codes. The spreadsheet import and suggestions are a **later ticket** (see Open Question 10) |
+| **Type** | Feature (Competencies page, endpoints, one migration) |
+| **Status** | On `dev` and `staging` with the review fixes (PR #138, #143, #144, #146), cleared for `main` by the final audit of `staging` (`2a45c31`). 24 PASS, 2 PARTIAL (CS-12, CS-13). Test cases: 10 PASS of 10. UAT signed off by Chelsea Colaljo (project leader), 2026-12-01. Migration `20261201_competency_setup` applied to Supabase on 2026-12-01. Code review done, not independent |
+| **Assignee** | Chelsea Cllj |
+| **Route** | `/trainer/competencies`, sidebar item **Competencies** |
+| **Backend** | `/api/trainer/competencies` |
+| **Blocks** | MP-71, grading (`trainer/grading`) |
+| **Depends on** | Class Management (MP-66) |
+| **Split** | 2026-11-30: grading moved to MP-71. This folder keeps the setup. The folder name is from the combined ticket |
 | **Added** | 2026-11-23 |
 
 ---
@@ -24,8 +18,8 @@
 ## User Story
 
 **As** a trainer,
-**I want** to set up the competencies and learning outcomes of my program and grade each trainee as Competent or Not Yet Competent, with how they were assessed,
-**so that** the system knows each trainee's progress toward the qualification, whatever the course, and the dashboards and clearance can use it.
+**I want** to set up the competencies and learning outcomes of my program, and change them as the course changes,
+**so that** every program has its own list of what is assessed, and grading, the dashboards and clearance use it.
 
 ## Background
 
@@ -48,12 +42,10 @@ All four tables were checked on 2026-11-23 and are empty (the three category row
 
 Other facts used in the design:
 - `competency.program_id` is the owner, so the list belongs to the **program**, not to a batch. Every batch and every trainer of that program shares it.
-- `competency_code` is 10 characters. Check it against real TESDA unit codes before the migration. If some are longer, the column is widened in the same migration (Open Question 7).
+- `competency_code` was 10 characters. The migration widens it to 20 (Open Question 7, answered 2026-12-01).
 - The Trainee Dashboard (`users/trainee/dashboard/dashboard.service.ts`) already reads `competency`, `learning_outcome` and `trainee_outcome_status` in the order BASIC, COMMON, CORE.
 
 ## What the Trainer Can Do
-
-### Part 1: Set up a program (the dynamic part)
 
 1. Choose a program the trainer teaches. The structure shows by category: **Basic, Common, Core**.
 2. **Add, edit, reorder and retire competencies** (code and title) inside a category.
@@ -62,46 +54,19 @@ Other facts used in the design:
 5. Every change is written to the setup history.
 6. Because the list belongs to the program, a **warning** shows how many trainees and batches use it before a new outcome is added or one is retired.
 
-### Part 2: Grade a batch
-
-1. Choose one of the trainer's batches. A **matrix**: trainees as rows, learning outcomes as columns, grouped by category and competency.
-2. Each result is **Competent**, **Not Yet Competent** or not yet assessed, with the **assessment method** (written, practical or oral), the **date checked** and an optional remark.
-3. **Bulk grading.** Pick one outcome and several trainees, set one result, method and date for all (for example after a group demonstration).
-4. **Reassess.** A Not Yet Competent result can be graded again at any time. The new attempt is added to the history and becomes the current result.
-5. **Competency result** is worked out, not typed (see Rules).
-6. **Progress** per trainee and per batch: outcomes and competencies done out of the total, by category.
-7. **History** of every attempt for a trainee and an outcome: who, when, method, result, remark.
-
-### Words on screen (decided 2026-11-23)
-
-| Database value | Shown as |
-|---|---|
-| `PASSED` | Competent |
-| `FAILED` | NYC (Not Yet Competent). The full words show in a tooltip and in exports |
-| no row, or `NOT_YET_ASSESSED` | Not yet assessed |
-| `PENDING` | In progress (the assessment was started, the result is not final) |
-
-The wording is **Competent** and **NYC**, decided by the project leader (Open Question 5). The short form NYC is used on the matrix and badges. The full words "Not Yet Competent" are used in the tooltip, the history and any text sentence.
+Each competency added here becomes a group of columns in the grade sheet (MP-71), and each learning outcome a column. Trainees are the rows.
 
 ## Rules
 
 - **Who.** Only `TRAINER`. The trainer comes from the login, never from a query, body or path value.
 - **Setup scope.** A trainer can set up a program only if they teach, or taught, a non-cancelled batch of it.
-- **Grading scope.** A trainer grades only trainees (enrollments) in their own batches. Another trainer's batch returns 404.
-- **Batch status.** Grading needs the batch to be `ONGOING`. After `CLOSED` it is read-only (assumed, the same as attendance, Open Question 6).
 - **Who is graded.** Enrollments with status `ENROLLED`. A trainee who withdrew keeps earlier results, read-only.
-- **Date checked.** Not in the future (Asia/Manila) and not before the batch start date.
-- **Method.** One of `WRITTEN`, `PRACTICAL`, `ORAL`. Required for a Competent or Not Yet Competent result.
-- **Attempts.** Each save of a result that changes the status, the method, the date or the remark adds one history row with the next attempt number. The current row holds the latest. A save that changes nothing writes nothing.
-- **Changing a Competent result** to Not Yet Competent (a correction) needs a reason of 5 to 500 characters, logged.
-- **Competency result** (worked out): **Competent** when every active outcome of the competency has a current result of Competent. **Not Yet Competent** when at least one active outcome is Not Yet Competent and the rest are not all Competent. **In progress** when some have a result and none is Not Yet Competent. **Not assessed** when none has a result. Retired outcomes are ignored.
-- **Qualification progress** = competencies Competent out of active competencies, by category and in total. No score, no percentage grade.
-- **One shared function** works out the competency result and the progress, and is used by the Trainer Dashboard (MP-65), the Trainee Dashboard (MP-30) and the Trainer clearance (MP-61), so the numbers always agree.
 - **Setup edits and stale saves.** An edit carries the `updated_at` the trainer saw. If it changed (the other trainer of the program edited), the API returns 409 and changes nothing.
-- **All or nothing.** A result, its history row and any update to the current row are saved in one transaction. A bulk grading is all or nothing.
 - **History.** Both history tables are append-only. The application has no update or delete for them.
 
 ## Schema Proposal (one migration)
+
+**Added 2026-12-01:** the migration runs in one transaction, one code per program ignoring capital letters, and triggers that refuse any change to the setup history.
 
 - `competency`: add `is_active` (boolean, default true), `updated_at`, `updated_by` (FK to users, nullable). Add **unique** (`program_id`, `competency_code`).
 - `learning_outcome`: add `is_active`, `updated_at`, `updated_by`. Add **unique** (`competency_id`, `outcome_number`).
@@ -109,11 +74,13 @@ The wording is **Competent** and **NYC**, decided by the project leader (Open Qu
 - New table `outcome_assessment_history`: `id`, `enrollment_id` (FK, cascade), `learning_outcome_id` (FK), `attempt_number`, `status`, `assessment_method`, `date_checked`, `remarks`, `reason`, `assessed_by` (FK to users), `assessed_at`. Index on (`enrollment_id`, `learning_outcome_id`, `attempt_number`). Append-only.
 - New enum `competency_change_enum`: `CREATED`, `EDITED`, `RETIRED`, `REACTIVATED`, `REORDERED`, `DELETED`.
 - New table `competency_setup_history`: `id`, `program_id` (FK), `entity_type` (`COMPETENCY` or `OUTCOME`), `entity_id`, `change_type`, `old_values` (jsonb), `new_values` (jsonb), `changed_by` (FK to users), `changed_at`. Index on (`program_id`, `changed_at` desc). Append-only.
-- If real TESDA unit codes are longer than 10 characters, widen `competency_code` (Open Question 7).
+- Widen `competency_code` from 10 to 20 characters (Open Question 7).
 - `competency`: also add an optional `source_reference` (text, for example the Training Regulations name and version or date the trainer copied from), so a later revision can be traced. Assumed, not yet confirmed.
 - All tables are empty, so the migration is safe. Test it on a fresh database. Known issues: the `0_init` byte-order mark (TECH-02) and the drift (TECH-03).
 
-## Endpoints (all `TRAINER` only, `JwtAuthGuard` and `RolesGuard`)
+## Endpoints
+
+All `TRAINER` only (`JwtAuthGuard` and `RolesGuard`).
 
 ### Setup (`/api/trainer/competencies`)
 
@@ -131,33 +98,18 @@ The wording is **Competent** and **NYC**, decided by the project leader (Open Qu
 | `GET /programs/:programId/impact` | How many trainees and batches use the list now (for the warning) |
 | `GET /programs/:programId/history` | The setup history timeline |
 
-### Grading (`/api/trainer/grades`)
-
-| Method and path | What |
-|---|---|
-| `GET /batches` | My `ONGOING` batches (and batches with results) |
-| `GET /batches/:batchId/matrix` | Trainees, active outcomes grouped by category and competency, the current results, the competency results and the progress |
-| `PUT /batches/:batchId/results` | Save one or many results (also the bulk case), all or nothing |
-| `GET /batches/:batchId/trainees/:enrollmentId` | One trainee's results and the attempt history |
-| `GET /batches/:batchId/summary` | Progress per trainee and for the batch |
-
 ## Open Questions (TBA unless answered)
+
+Numbers are kept from the combined ticket.
 
 | # | Question | Answer or assumption |
 |---|---|---|
 | 1 | Who defines the competencies and outcomes? | **Answered 2026-11-23:** the trainer. Not the Admin |
-| 2 | How are trainees graded? | **Answered 2026-11-23:** Competent or Not Yet Competent per learning outcome, no numbers |
-| 3 | Is the assessment method recorded? | **Answered 2026-11-23:** yes, written, practical or oral, chosen per result. **Not chosen:** a rule that an outcome needs all three methods |
-| 4 | What happens on Not Yet Competent? | **Answered 2026-11-23:** reassess any time, every attempt kept in a history |
-| 5 | The wording on screen | **Answered 2026-11-23:** Competent and NYC (Not Yet Competent) |
-| 6 | Can grades be corrected after the batch is closed? | **TBA.** Assumed: no, read-only after `CLOSED` |
-| 7 | Does `competency_code` (10 characters) fit real TESDA unit codes? | **TBA.** Check with real codes. Widen in the migration if not |
+| 7 | How long may a unit code be? | **Answered 2026-12-01:** up to 20 characters, for safety |
 | 8 | Two trainers teach the same program. Do they share one list? | **Answered 2026-11-23:** yes, option 1: one shared list per program with the protections (no delete after results, retire instead, the setup history, the impact warning and the stale-edit check). Not chosen: a separate list per batch, and a list locked after grading starts |
 | 9 | Must the Admin approve a trainer's setup before it is used? | **Assumed:** no. **TBA** |
 | 10 | Who puts the TESDA Training Regulations content into the system, and can it be imported? | **Answered 2026-11-23:** the trainer types it by hand, at their own pace. **Later ticket (not decided):** a spreadsheet import and suggestions built from what trainers typed (the setup history). **Not chosen for now:** retrieval with AI (RAG) or reading the regulation PDFs automatically. See "Later: suggestions and import" |
-| 11 | Can the grade sheet be printed or exported (as in MP-67)? | **TBA.** Not in this ticket |
 | 12 | Does the Admin or Registrar see the structure or the grades? | **Assumed:** no, not in this ticket. The trainee sees their own on the Trainee Dashboard |
-| 13 | What does `PENDING` mean? | **Assumed:** the assessment was started and the result is not final. Shown as In progress |
 
 ## Later: Suggestions and Import (not in this ticket)
 
@@ -172,210 +124,139 @@ Retrieval with AI (RAG) is not a good fit for building the list itself: the list
 
 ## Scope
 
-- **Backend:** a trainer competencies module and a trainer grades module (controllers, services, DTOs); the one shared function for the competency result and progress; the migration with the two history tables.
-- **Frontend:** the Grades & Competencies page with two tabs, Setup (the structure by category, add, edit, reorder, retire, history) and Grading (the matrix, bulk grading, the attempt history), kept in the URL.
-- **Tests:** unit tests for both services (every unhappy path), the DTOs, the controllers (role, guards, the logged-in user passed on) and the shared function.
+- **Backend:** the trainer competencies module; the migration with the two history tables.
+- **Frontend:** the Competencies page (the list by category, add, edit, reorder, retire, history).
+- **Tests:** unit tests for the setup service, DTOs and controller.
 
 ## Out of Scope
 
-The spreadsheet import, suggestions and PDF reading (see "Later"), the Progress page (`/trainer/progress`), numeric grades or scores, an Admin or Registrar screen for competencies, the Graduating List, certificates (MP-64), printing or exporting the grade sheet (Open Question 11), a rule that an outcome needs all three methods, and filling the MP-61 clearance checks automatically.
+Grading trainees (MP-71), the spreadsheet import, suggestions and PDF reading (see "Later"), an Admin or Registrar screen for competencies, certificates and printing.
 
 ---
 
 ## Acceptance Criteria
 
+Statuses and test case results are from the audit of `staging` on 2026-12-01 (`trainer/grades-competencies/audit-dod.md`). "Was GC" numbers refer to `trainer/grades-competencies/audit-dod-combined-2026-11-30.md`.
+
 ### Access and security
 
 | # | Criteria | Status | Notes |
 |---|---------|--------|-------|
-| GC-1 | Only `TRAINER` can open `/trainer/grades`. Other roles go to `/403` | NOT STARTED | `ProtectedRoute` |
-| GC-2 | Every endpoint needs a login (401) and the `TRAINER` role (403 for Admin, Registrar, Encoder, Trainee) | NOT STARTED | Guards |
-| GC-3 | A trainer sets up only programs they teach or taught (a non-cancelled batch of it). Any other program returns 404 on every setup call | NOT STARTED | |
-| GC-4 | A trainer grades and reads results only for enrollments in their own batches. Another trainer's batch or enrollment returns 404 | NOT STARTED | Same rule as MP-48 and MP-50 |
-| GC-5 | The trainer comes from the login. No query, body or path value picks a trainer. `assessed_by`, `updated_by` and `changed_by` come from the login, never from the body | NOT STARTED | `@CurrentUser()` |
-| GC-6 | Responses have no password hash, email, contact number, address or birth date. Trainees appear by name and system ID only | NOT STARTED | Typed response |
-| GC-7 | Input is validated: bad ids, a category that does not exist, a code or title that is empty or too long, an outcome number outside range, a status or method outside the enums, a remark or reason too long, extra fields | NOT STARTED | DTOs, `whitelist` |
+| CS-1 | Only the TRAINER role opens the page and calls the setup endpoints (401 with no login, 403 for other roles) | PASS | 15 endpoints: 401 with no login, 403 as admin, registrar, encoder and trainee. Browser: another role goes to /403, no login goes to /landing |
+| CS-2 | A trainer sets up only programs they teach or taught (a batch that is not cancelled). Any other program returns 404 | PASS | 14 endpoints give 404 on another trainer's program. Cancelled-only and unknown programs 404. A closed-batch program can be set up |
+| CS-3 | The trainer comes from the login. Who changed something is never taken from the request | PASS | Sent changed_by, updated_by, is_active and program_id were ignored. The logged-in trainer was recorded |
+| CS-4 | Input is validated: bad ids, unknown category, empty or too long code, title, note or description, outcome number out of range, extra fields | PASS | 26 bad bodies, ids and pages gave 400 and saved nothing. Limits accepted (code 20, title 200, note 200, description 500, number 999) |
 
-### Setup: competencies and outcomes
+### Competencies and outcomes
 
 | # | Criteria | Status | Notes |
 |---|---------|--------|-------|
-| GC-8 | The setup shows the program's structure by category in the order Basic, Common, Core, with competencies and outcomes in `sort_order`. A program with nothing set up shows an empty state with an Add button | NOT STARTED | |
-| GC-9 | The trainer can add a competency with category, code and title. Two competencies of one program with the same code are refused (409) | NOT STARTED | Unique key |
-| GC-10 | The trainer can add a learning outcome with a number and a description. Two outcomes of one competency with the same number are refused (409) | NOT STARTED | Unique key |
-| GC-11 | The trainer can edit a competency or an outcome. The edit carries the `updated_at` the trainer saw. A stale edit returns 409 and changes nothing | NOT STARTED | Two trainers of one program |
-| GC-12 | The trainer can reorder competencies and outcomes. The order is kept and shown everywhere (matrix, Trainee Dashboard) | NOT STARTED | |
-| GC-13 | A competency or outcome with no results can be deleted. One that has any result (current or history) returns 409 on delete and can only be retired | NOT STARTED | |
-| GC-14 | Retiring hides the item from the matrix and from new grading, keeps every old result and history visible, and removes it from the progress totals. It can be reactivated | NOT STARTED | |
-| GC-15 | Before adding or retiring in a program that is already being graded, the page shows how many trainees and batches are affected and asks to confirm | NOT STARTED | `GET .../impact` |
-| GC-16 | Every setup change writes one `competency_setup_history` row with who, when, the type and the old and new values. A save that changes nothing writes nothing | NOT STARTED | |
-| GC-17 | The setup history timeline of a program shows the changes newest first. The application has no update or delete for it | NOT STARTED | Append-only by convention, noted in the audit |
-| GC-18 | A change to the setup and its history row are saved in one transaction. A failure leaves neither | NOT STARTED | |
+| CS-5 | The list shows by category (Basic, Common, Core) in the chosen order. A program with nothing set up shows an empty state with a way to add | PASS | Empty state seen. Items under Basic, Common, Core, kept after a reload |
+| CS-6 | Every program has its own list. A new competency or outcome needs no code change. The same code may exist in two programs | PASS | Same code accepted in a second program. Each program shows only its own list |
+| CS-7 | The trainer adds a competency with category, code and title. A repeated code in one program is refused (409), whatever its capital letters | PASS | Added in all three categories. Repeats give 409, also with spaces, other capitals, a retired competency and two requests at once. `_` is an ordinary character. A competency can change the capitals of its own code |
+| CS-8 | A competency has an optional source note, saved and shown | PASS | Source note saved, returned and shown |
+| CS-9 | The trainer adds a learning outcome with a number and description. A repeated number in one competency is refused (409) | PASS | Outcomes added. A repeated number gives 409 |
+| CS-10 | The trainer edits a competency or outcome. An edit made on old data returns 409 and changes nothing | PASS | Edit on old data 409, nothing changed. Two edits at once: one 200, one 409. The browser keeps the typed value. The list is not reloaded after discarding (F-4) |
+| CS-11 | The trainer reorders competencies and outcomes. The order is the same everywhere it is shown | PASS | New order seen by both trainers and on the Trainee Dashboard. An incomplete order is 409. An old list is accepted, as decided (T-21) |
 
-### Grading
+### Protections on the shared list
 
 | # | Criteria | Status | Notes |
 |---|---------|--------|-------|
-| GC-19 | Choosing one of my `ONGOING` batches shows the matrix: enrolled trainees as rows, active outcomes as columns grouped by category and competency, with the current results | NOT STARTED | |
-| GC-20 | The trainer can set a result of Competent or Not Yet Competent with a method (written, practical, oral), a date checked and an optional remark. A result with no method returns 400 | NOT STARTED | Open question 3 |
-| GC-21 | The date checked is not in the future (Asia/Manila) and not before the batch start date. Otherwise 400 | NOT STARTED | |
-| GC-22 | Grading needs the batch to be `ONGOING`. A batch that is `OPEN`, `CLOSED` or `CANCELLED` returns 409 on save and the matrix is read-only | NOT STARTED | Open question 6 |
-| GC-23 | Only `ENROLLED` trainees can be graded. A trainee who withdrew keeps earlier results, read-only. A result for an enrollment in another batch returns 400 | NOT STARTED | |
-| GC-24 | A retired outcome cannot get a new result (409) | NOT STARTED | |
-| GC-25 | **Bulk grading.** One outcome for several trainees with one result, method and date. It is all or nothing: if one row is refused none is saved | NOT STARTED | |
-| GC-26 | A trainee has at most one current result per outcome. The unique key (`enrollment_id`, `learning_outcome_id`) holds, also when two saves arrive at the same moment | NOT STARTED | |
-| GC-27 | A Not Yet Competent result can be graded again at any time. The new attempt becomes the current result and the earlier one stays in the history | NOT STARTED | Decided |
-| GC-28 | Every save that changes a result writes one `outcome_assessment_history` row with the attempt number, status, method, date, remark, who and when. Attempt numbers go 1, 2, 3 without gaps for one trainee and outcome | NOT STARTED | |
-| GC-29 | Changing Competent to Not Yet Competent needs a reason of 5 to 500 characters. Without it the API returns 400 | NOT STARTED | Correction |
-| GC-30 | A save that changes nothing writes no history and does not change `updated_at` | NOT STARTED | No-op save |
-| GC-31 | The attempt history of a trainee and an outcome shows every attempt newest first with who, when, method, result, remark and reason | NOT STARTED | |
-| GC-32 | A stale save (the current result changed since it was loaded) returns 409 and changes nothing | NOT STARTED | |
-| GC-33 | No numeric score or percentage grade exists anywhere in the page, the API or the database | NOT STARTED | Decided |
+| CS-12 | An item with no results can be deleted. One with any result, current or past, cannot (409) | PARTIAL | With a current result: delete 409 for the outcome and its competency, button disabled. Without: deleted. A past result (attempt history) belongs to MP-71 and cannot exist on this branch |
+| CS-13 | Retiring hides an item from new grading and from the totals, keeps its results and history, and can be undone | PARTIAL | Retired items leave the list totals and the Trainee Dashboard, keep results and come back. "New grading" is MP-71 and was not run |
+| CS-14 | Once grading has started, adding or retiring shows how many trainees and batches are affected and asks to confirm | PASS | Counts "3 trainees in 2 ongoing batches" shown before adding and retiring, and it waits. No warning before grading. The result was inserted in the test database |
+| CS-15 | Adding, editing, retiring or reordering never deletes a result | PASS | Result rows identical after add, edit, retire, reactivate and reorder |
 
-### Competency result and progress
+### History and integrity
 
 | # | Criteria | Status | Notes |
 |---|---------|--------|-------|
-| GC-34 | A competency is Competent when every active outcome has a current result of Competent. A competency with no active outcome is shown as "No outcomes set" and is not counted as Competent | NOT STARTED | |
-| GC-35 | A competency with at least one Not Yet Competent outcome (and not all Competent) is Not Yet Competent. With results but none Not Yet Competent it is In progress. With no result it is Not assessed | NOT STARTED | |
-| GC-36 | Retired outcomes and competencies are ignored in every result and total | NOT STARTED | |
-| GC-37 | Progress shows, per trainee and for the batch, outcomes and competencies done out of the total, by category and overall | NOT STARTED | |
-| GC-38 | The results and progress are worked out by **one shared function**. The Trainer Dashboard (MP-65), the Trainee Dashboard (MP-30) and the Trainer clearance (MP-61) use it and nowhere else is the rule written | NOT STARTED | |
-| GC-39 | The Trainee Dashboard (MP-30) shows the new results and the on-screen wording without a change to its endpoint. A trainee sees only their own | NOT STARTED | Regression check |
-| GC-40 | A trainee's results survive the setup changes: adding an outcome sets the competency back to In progress and does not delete any result | NOT STARTED | |
+| CS-16 | Every change writes a history row with who, when, the type and the old and new values. A save that changes nothing writes nothing | PASS | All 12 kinds of change recorded with who, when and values. No-change saves wrote nothing |
+| CS-17 | The history shows newest first. Neither the application nor the database allows it to be edited, deleted or emptied | PASS | Newest first, pages of 20 cover every row once, no route changes history. The database refuses delete, update and truncate |
+| CS-18 | A change and its history row are saved together or not at all | PASS | With the history insert forced to fail, all 9 kinds of change returned an error and saved nothing |
+| CS-19 | The history is never purged. There is no import, file upload or AI call in this ticket. A program that has setup history cannot be deleted | PASS | Deleting a program with history is refused by the foreign key. No import, upload or AI call in the code |
 
-### Integrity and performance
+### Database and performance
 
 | # | Criteria | Status | Notes |
 |---|---------|--------|-------|
-| GC-41 | Both history tables are append-only. There is no update or delete route for either | NOT STARTED | By convention, noted in the audit |
-| GC-42 | A result, its history row and the current row are saved together or not at all. A forced failure leaves nothing behind | NOT STARTED | One transaction |
-| GC-43 | The matrix, the summary and the setup view run a fixed number of queries whatever the number of trainees, outcomes or competencies. Saving 30 trainees in bulk runs a fixed number of statements, not one per trainee | NOT STARTED | Statement logging. Local timing is not Supabase timing |
-| GC-44 | The migration applies on a fresh database, `prisma migrate diff` shows no drift for the new objects, and it runs on the empty shared tables | NOT STARTED | TECH-02, TECH-03 known |
-| GC-45 | A program deleted by an admin still deletes its competencies as today (cascade). The new history tables do not block it, or the behavior is stated in the audit | NOT STARTED | Foreign key check |
+| CS-20 | The migration applies on a fresh database with no difference from the schema for the new objects, and removes no existing data | PASS | Fresh database and an upgrade with rows: no difference for the new objects, rows unchanged. Supabase after applying: no difference from the schema |
+| CS-21 | Loading the list uses a fixed number of database queries, whatever its size | PASS | Same statement count with 1 and 150 competencies on 4 reads (6, 6, 6, 5) |
 
-### Frontend
+### Screen
 
 | # | Criteria | Status | Notes |
 |---|---------|--------|-------|
-| GC-46 | The tab (Setup or Grading), the program, the batch and the filters are kept in the URL and survive a refresh | NOT STARTED | |
-| GC-47 | Empty, loading and error states exist: no program, no competency, no trainee, no ONGOING batch, a failed save with the typed values kept | NOT STARTED | |
-| GC-48 | The page warns before leaving with unsaved changes | NOT STARTED | |
-| GC-49 | Results do not rely on color alone (labels or icons as well), the matrix is usable by keyboard, a wide matrix scrolls inside its own area with the trainee names fixed, and the page works at phone width | NOT STARTED | |
-| GC-50 | Constants (method list, status labels, reason length, code and title limits) are in one place on each side, and the status and method lists match the database enums | NOT STARTED | Config duplication check |
-| GC-51 | A competency has an optional source note (for example the Training Regulations name and version or date). It is saved, shown in the setup and written to the setup history. A note over the length limit returns 400 | NOT STARTED | Assumed, see Schema Proposal |
-| GC-52 | Everything typed is kept. The setup history is never purged, so a later import or suggestion feature can read it. Typing is manual: there is no import, no file upload and no AI call in this ticket | NOT STARTED | Open question 10 |
+| CS-22 | Competencies is its own sidebar item. The chosen program stays in the address and survives a refresh | PASS | Opened from its sidebar item. The program stays in the address and survives a refresh |
+| CS-23 | Loading, empty and error states exist. A failed save keeps the typed values | PASS | Loading, empty and error states with Retry seen. A failed save keeps the values |
+| CS-24 | Leaving with unsaved values asks first | PASS | Cancel, browser Back and closing the tab ask first |
+| CS-25 | The page works by keyboard and at phone width, and every button has a name | PASS | Keyboard only add, focus kept and returned, no sideways scroll at 390 and 320 px, every button named. Outcome buttons share names (F-8) |
+| CS-26 | Limits and labels are defined in one place on each side and match the database | PASS | Limits and labels in one file on each side, matching the database. The reorder cap of 200 is written in the DTO only (F-11) |
 
 ---
 
 ## Test Cases
 
-### TC-01: Access
-- **AC:** GC-1, GC-2, GC-5
-- **Priority:** Critical
-- **Steps:** Open the page as Admin, Registrar, Encoder and Trainee. Call each endpoint with those tokens and with none. Send a body with `assessed_by` of another user.
-- **Expected:** Page goes to `/403`. API returns 403, and 401 with no token. The `assessed_by` in the body is ignored and the saved row has the trainer's id.
+### CS-TC-01
+- **AC:** CS-1 to CS-3
+- **Steps:** Call as each role and with no login. Open another trainer's program. Send a changed-by field.
+- **Expected:** 401, 403 and 404 as listed. The logged-in trainer is recorded.
+- **Result:** PASS. Run 2026-12-01 on `staging`, commit `2a45c31`. API: 401, 403, 404 and the recorded trainer
 
-### TC-02: Ownership
-- **AC:** GC-3, GC-4, GC-6
-- **Priority:** Critical
-- **Precondition:** Two trainers with different programs and batches.
-- **Steps:** As trainer A, open setup for A's program and B's program, and the matrix and a result for B's batch.
-- **Expected:** A's program and batch work. B's program and B's batch return 404 for every call. No personal data fields in the responses.
+### CS-TC-02
+- **AC:** CS-5 to CS-9
+- **Steps:** Open an empty program. Add a Basic, Common and Core competency, each with two outcomes and one source note.
+- **Expected:** Empty state first, then each item under its category, kept after a refresh.
+- **Result:** PASS. Run 2026-12-01 on `staging`, commit `2a45c31`. Browser UAT-MP-69-1 and API: empty state, three categories, two outcomes each, source note, reload
 
-### TC-03: Define a program from nothing
-- **AC:** GC-8 to GC-10, GC-12, GC-16
-- **Priority:** Critical
-- **Precondition:** A program with no competency.
-- **Steps:** Open setup. Add a Basic, a Common and a Core competency, each with two outcomes. Reorder. Add a duplicate code and a duplicate outcome number.
-- **Expected:** The empty state shows first. The items appear by category in the chosen order. The duplicates return 409. Every change has a setup history row.
+### CS-TC-03
+- **AC:** CS-6
+- **Steps:** Use the same code in a second program.
+- **Expected:** Accepted. Each program shows only its own list.
+- **Result:** PASS. Run 2026-12-01 on `staging`, commit `2a45c31`. API and browser: same code in a second program, separate lists
 
-### TC-04: Two programs, two lists
-- **AC:** GC-8, GC-9
-- **Priority:** High
-- **Steps:** Set up a different list for a second program.
-- **Expected:** Each program shows only its own list, and the same competency code can exist in both programs.
+### CS-TC-04
+- **AC:** CS-4, CS-7, CS-9
+- **Steps:** Send a repeated code, a repeated number, empty and too long values.
+- **Expected:** 409 for repeats, 400 for bad values, nothing saved.
+- **Result:** PASS. Run 2026-12-01 on `staging`, commit `2a45c31`. API: 409 for repeats, 400 for bad values, nothing saved
 
-### TC-05: Edit, retire and delete rules
-- **AC:** GC-11, GC-13, GC-14, GC-36
-- **Priority:** Critical
-- **Precondition:** One outcome with a result, one with none.
-- **Steps:** Try to delete both. Retire the one with a result. Look at the matrix and the progress. Reactivate it. Edit with a stale `updated_at`.
-- **Expected:** The one with a result returns 409 on delete, the other deletes. Retiring hides it from the matrix and the totals, keeps its history, and it comes back on reactivate. The stale edit returns 409.
+### CS-TC-05
+- **AC:** CS-10, CS-11
+- **Steps:** Two trainers of one program edit the same item. Reorder.
+- **Expected:** The second edit is refused. The new order shows everywhere.
+- **Result:** PASS. Run 2026-12-01 on `staging`, commit `2a45c31`. API and browser with two trainers: second edit refused, new order shown to both and on the Trainee Dashboard
 
-### TC-06: Impact warning
-- **AC:** GC-15, GC-40
-- **Priority:** Medium
-- **Precondition:** A program with two batches and graded trainees.
-- **Steps:** Add an outcome to the list.
-- **Expected:** The page shows the number of trainees and batches affected and asks to confirm. After adding, the competency is In progress and no result is deleted.
+### CS-TC-06
+- **AC:** CS-12, CS-13, CS-15
+- **Steps:** Try to delete an item with a result and one without. Retire and reactivate.
+- **Expected:** Refused for the first, done for the second. Results are kept.
+- **Result:** PASS. Run 2026-12-01 on `staging`, commit `2a45c31`. API and browser: delete refused with a result, done without, retire and reactivate, results unchanged
 
-### TC-07: Grade a trainee
-- **AC:** GC-19 to GC-21
-- **Priority:** Critical
-- **Steps:** Open an ONGOING batch matrix. Grade an outcome Competent, practical, today. Try with no method, a future date, and a date before the batch start.
-- **Expected:** The result saves and shows. The three bad saves return 400 and change nothing.
+### CS-TC-07
+- **AC:** CS-14
+- **Steps:** Add and retire in a program that is being graded.
+- **Expected:** The warning shows the right counts and waits for confirmation.
+- **Result:** PASS. Run 2026-12-01 on `staging`, commit `2a45c31`. API and browser: counts shown, waits for confirmation, cancel changes nothing
 
-### TC-08: Batch status and roster rules
-- **AC:** GC-22 to GC-24
-- **Priority:** High
-- **Steps:** Try to save on an `OPEN`, a `CLOSED` and a `CANCELLED` batch, for a withdrawn trainee, for an enrollment of another batch, and for a retired outcome.
-- **Expected:** 409 for the batch statuses and the retired outcome, 400 for the withdrawn trainee and the other batch. The closed batch matrix is read-only.
+### CS-TC-08
+- **AC:** CS-16 to CS-19
+- **Steps:** Make each kind of change and one with no change. Force the history insert to fail.
+- **Expected:** One row per change, none for no change, nothing saved on failure.
+- **Result:** PASS. Run 2026-12-01 on `staging`, commit `2a45c31`. API: 12 kinds of change, no row for no change, forced failure saved nothing
 
-### TC-09: Bulk grading
-- **AC:** GC-25, GC-26
-- **Priority:** High
-- **Steps:** Select one outcome and 10 trainees, set Competent, oral. Then repeat with one trainee not in the batch.
-- **Expected:** The first saves 10 results. The second saves none. No trainee has two current results for one outcome.
+### CS-TC-09
+- **AC:** CS-20, CS-21
+- **Steps:** Apply all migrations to an empty database and compare. Count queries for a small and a large list.
+- **Expected:** No difference for the new objects. Same number of queries.
+- **Result:** PASS. Run 2026-12-01 on `staging`, commit `2a45c31`. All migrations on an empty database and on a copy of the shared structure. Statement log with 1 and 150 competencies
 
-### TC-10: Reassessment and attempts
-- **AC:** GC-27, GC-28, GC-30, GC-31
-- **Priority:** Critical
-- **Steps:** Grade Not Yet Competent (written). Reassess as Not Yet Competent (practical), then Competent (practical). Save again with no change.
-- **Expected:** The current result is Competent. The history has attempts 1, 2, 3 in order with method, who and when. The no-change save adds nothing.
-
-### TC-11: Correction of a Competent result
-- **AC:** GC-29
-- **Priority:** High
-- **Steps:** Change a Competent result to Not Yet Competent with no reason, then with a reason.
-- **Expected:** No reason returns 400. With a reason it saves and the history shows the reason.
-
-### TC-12: Competency result and progress
-- **AC:** GC-34 to GC-37
-- **Priority:** Critical
-- **Precondition:** A competency with 3 outcomes, and a competency with none.
-- **Steps:** Grade 0, 1 Competent, 1 Competent plus 1 Not Yet Competent, then 3 Competent. Retire one outcome and check again.
-- **Expected:** Not assessed, In progress, Not Yet Competent, Competent in that order. The empty competency shows "No outcomes set". The retired outcome is ignored in the totals. Progress by category and overall matches by hand.
-
-### TC-13: One rule for every page
-- **AC:** GC-38, GC-39
-- **Priority:** High
-- **Steps:** After grading, open the Trainee Dashboard as a trainee, the Trainer Dashboard progress snapshot and the Trainer clearance panel.
-- **Expected:** The same numbers on every page. The trainee sees only their own.
-
-### TC-14: Stale save and two at once
-- **AC:** GC-11, GC-32, GC-26
-- **Priority:** Critical
-- **Steps:** Open the same trainee in two browsers and save in both. Fire two saves for the same new result at the same moment. Have two trainers of one program edit the same competency.
-- **Expected:** The second save returns 409 and changes nothing. In the race one result row and one attempt exist. The second trainer's edit returns 409.
-
-### TC-15: Transactions and history
-- **AC:** GC-18, GC-41, GC-42
-- **Priority:** High
-- **Steps:** Force the history insert to fail during a result save and during a setup change. Look for update or delete routes for both history tables.
-- **Expected:** Nothing is saved on a forced failure. No update or delete route exists.
-
-### TC-16: Query count and migration
-- **AC:** GC-43 to GC-45
-- **Priority:** High
-- **Steps:** Statement logging on. Load the matrix for 5 trainees and 20 outcomes, then 30 trainees and 120 outcomes. Bulk grade 5 and 30 trainees. Apply all migrations to an empty database and run `prisma migrate diff`. Delete a program that has competencies in a test database.
-- **Expected:** The same number of queries and statements in both sizes. No drift for the new objects. The program deletes as before or the behavior is stated.
-
-### TC-17: Screen behaviour
-- **AC:** GC-46 to GC-49
-- **Priority:** Medium
-- **Steps:** Pick a tab, program and batch, then refresh. Edit and try to leave. Stop the API and save. Open with no program set up. Tab through the matrix. Open at 375 px wide.
-- **Expected:** The choices survive the refresh. A warning shows before leaving with changes. The failed save keeps the typed values and shows an error. The empty states show. The matrix works by keyboard, has labels as well as colors, and scrolls inside its area.
+### CS-TC-10
+- **AC:** CS-22 to CS-26
+- **Steps:** Open from the sidebar, refresh, leave with unsaved values, stop the server and save, use the keyboard, open on a phone.
+- **Expected:** State kept, warning shown, values kept, usable by keyboard and phone.
+- **Result:** PASS. Run 2026-12-01 on `staging`, commit `2a45c31`. Headless Edge: sidebar, refresh, leave warnings, requests blocked during a save, keyboard, widths 390 and 320 px (no real phone)
 
 ---
 
@@ -390,4 +271,4 @@ Searched 2026-11-23. The search confirmed the three categories and that the Trai
 
 ---
 
-## Summary: 0 PASS, 52 NOT STARTED (52 criteria), 17 test cases
+## Summary: 24 PASS, 2 PARTIAL (CS-12, CS-13), 0 NOT MET. 26 criteria. Test cases: 10 PASS of 10

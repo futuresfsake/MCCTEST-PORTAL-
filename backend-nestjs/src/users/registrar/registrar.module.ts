@@ -7,6 +7,7 @@ import { EnrollmentsModule } from '../../enrollments/enrollments.module';
 import { PrismaModule } from '../../prisma/prisma.module';
 import { TraineeInformationModule } from '../../trainee-information/trainee-information.module';
 import { UniformDistributionModule } from './uniform-distribution/uniform-distribution.module';
+import { RegistrarClearanceModule } from './clearance/registrar-clearance.module';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { UniformDistributionModule } from './uniform-distribution/uniform-distri
     EnrollmentsModule,
     TraineeInformationModule,
     UniformDistributionModule,
+    RegistrarClearanceModule,
   ],
   // RegistrarTraineesController stays after EnrollmentsController so
   // GET trainees/search is matched before GET trainees/:id.

@@ -16,7 +16,9 @@ export default function AttendanceSummary({ attendance }: { attendance: Dashboar
         <div className="text-right">
           <p className="text-2xl font-bold text-slate-900">{percentage === null ? '—' : `${percentage}%`}</p>
           <p className="text-[11px] uppercase tracking-[0.12em] text-slate-400">
-            Present of {attendance.totalSessions} session{attendance.totalSessions === 1 ? '' : 's'}
+            {attendance.totalTrainingHours === null
+              ? 'Program hours not set'
+              : `${attendance.hoursCompleted.toFixed(2)} of ${attendance.totalTrainingHours} program hours`}
           </p>
         </div>
       }
