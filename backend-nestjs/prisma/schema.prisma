@@ -1,13 +1,13 @@
 generator client {
   provider        = "prisma-client"
   output          = "../src/generated/prisma"
-  moduleFormat    = "cjs"
   previewFeatures = ["postgresqlExtensions"]
+  moduleFormat    = "cjs"
 }
 
 datasource db {
   provider   = "postgresql"
-  extensions = [pg_trgm]
+  extensions = [pg_trgm, uuid_ossp(map: "uuid-ossp", schema: "extensions")]
 }
 
 model User {
@@ -46,8 +46,8 @@ model attendance {
   updated_by       String?                @db.Uuid
   enrollments      enrollments            @relation(fields: [enrollment_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   users            users                  @relation(fields: [recorded_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  users_updated_by users?                 @relation("attendance_updated_by", fields: [updated_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   training_session training_session       @relation(fields: [session_id], references: [session_id], onDelete: Cascade, onUpdate: NoAction)
+  users_updated_by users?                 @relation("attendance_updated_by", fields: [updated_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([session_id, enrollment_id])
   @@index([enrollment_id], map: "idx_attendance_enrollment")
@@ -71,15 +71,16 @@ model batch {
   start_date_confirmed_at DateTime?                @db.Timestamptz(6)
   announcements           announcements[]
   users                   users                    @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  start_date_confirmer    users?                   @relation("batch_start_date_confirmed_by", fields: [start_date_confirmed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  schedule_history        batch_schedule_history[]
   programs                programs                 @relation(fields: [program_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  start_date_confirmer    users?                   @relation("batch_start_date_confirmed_by", fields: [start_date_confirmed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   trainer                 trainer                  @relation(fields: [trainer_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  schedule_history        batch_schedule_history[]
   batch_student_seq       batch_student_seq?
-  enrollments             enrollments[]
-  training_session        training_session[]
   transfers_from          enrollment_transfers[]   @relation("enrollment_transfers_from_batch")
   transfers_to            enrollment_transfers[]   @relation("enrollment_transfers_to_batch")
+  enrollments             enrollments[]
+  training_session        training_session[]
+  roster_export_logs roster_export_log[]
 
   @@index([program_id], map: "idx_batch_program")
   @@index([batch_status], map: "idx_batch_status")
@@ -152,26 +153,26 @@ model clearance {
   released_by                  String?                 @db.Uuid
   date_released                DateTime?               @db.Date
   remarks                      String?
-  trainer_validated_by         String?                 @db.Uuid
-  trainer_validated_at         DateTime?               @db.Timestamptz(6)
-  trainer_remarks              String?
-  trainer_hours_complete       Boolean                 @default(false)
-  trainer_assessments_complete Boolean                 @default(false)
-  trainer_portfolio_submitted  Boolean                 @default(false)
-  trainer_tools_returned       Boolean                 @default(false)
-  registrar_validated_by       String?                 @db.Uuid
-  registrar_validated_at       DateTime?               @db.Timestamptz(6)
-  registrar_remarks            String?
-  finances_cleared             Boolean                 @default(false)
   documents_submitted          Boolean                 @default(false)
-  encoder_processed_by         String?                 @db.Uuid
   encoder_processed_at         DateTime?               @db.Timestamptz(6)
-  trainer_validator            users?                  @relation("clearance_trainer_validated_by", fields: [trainer_validated_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  registrar_validator          users?                  @relation("clearance_registrar_validated_by", fields: [registrar_validated_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  encoder_processed_by         String?                 @db.Uuid
+  finances_cleared             Boolean                 @default(false)
+  registrar_remarks            String?
+  registrar_validated_at       DateTime?               @db.Timestamptz(6)
+  registrar_validated_by       String?                 @db.Uuid
+  trainer_assessments_complete Boolean                 @default(false)
+  trainer_hours_complete       Boolean                 @default(false)
+  trainer_portfolio_submitted  Boolean                 @default(false)
+  trainer_remarks              String?
+  trainer_tools_returned       Boolean                 @default(false)
+  trainer_validated_at         DateTime?               @db.Timestamptz(6)
+  trainer_validated_by         String?                 @db.Uuid
   encoder_processor            users?                  @relation("clearance_encoder_processed_by", fields: [encoder_processed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   enrollments                  enrollments             @relation(fields: [enrollment_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  registrar_validator          users?                  @relation("clearance_registrar_validated_by", fields: [registrar_validated_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   users                        users?                  @relation(fields: [released_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   request_form                 request_form            @relation(fields: [request_form_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  trainer_validator            users?                  @relation("clearance_trainer_validated_by", fields: [trainer_validated_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   clearance_approval           clearance_approval[]
   clearance_certificate        clearance_certificate[]
   generated_certificate        generated_certificate[]
@@ -214,12 +215,13 @@ model clearance_status_history {
   changed_by      String                         @db.Uuid
   changed_at      DateTime                       @default(now()) @db.Timestamptz(6)
   remarks         String?
-  request_form    request_form                   @relation(fields: [request_form_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   changed_by_user users                          @relation("clearance_history_changed_by", fields: [changed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  request_form    request_form                   @relation(fields: [request_form_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([request_form_id, changed_at(sort: Desc)], map: "idx_clearance_history_request_changed")
 }
 
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model competency {
   competency_id       String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   program_id          String              @db.Uuid
@@ -227,16 +229,16 @@ model competency {
   competency_code     String              @db.VarChar(20)
   competency_title    String
   sort_order          Int                 @default(0)
-  competency_category competency_category @relation(fields: [category_id], references: [category_id], onDelete: NoAction, onUpdate: NoAction)
-  programs            programs            @relation(fields: [program_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  learning_outcome    learning_outcome[]
   is_active           Boolean             @default(true)
   source_reference    String?             @db.VarChar(200)
   updated_at          DateTime            @default(now()) @db.Timestamptz(3)
   updated_by          String?             @db.Uuid
+  competency_category competency_category @relation(fields: [category_id], references: [category_id], onDelete: NoAction, onUpdate: NoAction)
+  programs            programs            @relation(fields: [program_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   updater             users?              @relation("competency_updated_by", fields: [updated_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  learning_outcome    learning_outcome[]
 
-  @@unique([program_id, competency_code], map: "competency_program_id_competency_code_key")
+  @@unique([program_id, competency_code])
   @@index([program_id], map: "idx_competency_program")
 }
 
@@ -251,8 +253,8 @@ model competency_setup_history {
   new_values  Json?
   changed_by  String                 @db.Uuid
   changed_at  DateTime               @default(now()) @db.Timestamptz(3)
-  programs    programs               @relation(fields: [program_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   users       users                  @relation(fields: [changed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  programs    programs               @relation(fields: [program_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([program_id, changed_at(sort: Desc)], map: "idx_competency_setup_history_program")
 }
@@ -270,9 +272,9 @@ model outcome_assessment_history {
   reason              String?
   assessed_by         String                  @db.Uuid
   assessed_at         DateTime                @default(now()) @db.Timestamptz(3)
+  users               users                   @relation(fields: [assessed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   enrollments         enrollments             @relation(fields: [enrollment_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   learning_outcome    learning_outcome        @relation(fields: [learning_outcome_id], references: [learning_outcome_id], onDelete: NoAction, onUpdate: NoAction)
-  users               users                   @relation(fields: [assessed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([enrollment_id, learning_outcome_id, attempt_number], map: "outcome_assessment_history_attempt_key")
 }
@@ -327,20 +329,20 @@ model enrollments {
   attendance                    attendance[]
   clearance                     clearance[]
   distribution_checklist        distribution_checklist?
-  inventory_transactions        inventory_transactions[]
+  transfers_from                enrollment_transfers[]          @relation("enrollment_transfers_from_enrollment")
+  transfers_to                  enrollment_transfers[]          @relation("enrollment_transfers_to_enrollment")
   batch                         batch                           @relation(fields: [batch_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   users                         users                           @relation(fields: [enrolled_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   trainee                       trainee                         @relation(fields: [trainee_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   generated_certificate         generated_certificate[]
+  inventory_transactions        inventory_transactions[]
   official_receipts             official_receipts[]
+  outcome_assessment_history    outcome_assessment_history[]
   request_form                  request_form[]
   requirement_checklist         requirement_checklist?
   requirement_checklist_history requirement_checklist_history[]
   trainee_outcome_status        trainee_outcome_status[]
   withdrawal_request            withdrawal_request[]
-  transfers_from                enrollment_transfers[]          @relation("enrollment_transfers_from_enrollment")
-  transfers_to                  enrollment_transfers[]          @relation("enrollment_transfers_to_enrollment")
-  outcome_assessment_history    outcome_assessment_history[]
 
   @@unique([trainee_id, batch_id])
   @@index([batch_id], map: "idx_enrollments_batch")
@@ -362,12 +364,12 @@ model enrollment_transfers {
   reason             String
   performed_by       String                        @db.Uuid
   created_at         DateTime                      @default(now()) @db.Timestamptz(6)
-  trainee            trainee                       @relation(fields: [trainee_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  from_enrollment    enrollments                   @relation("enrollment_transfers_from_enrollment", fields: [from_enrollment_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  to_enrollment      enrollments                   @relation("enrollment_transfers_to_enrollment", fields: [to_enrollment_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   from_batch         batch                         @relation("enrollment_transfers_from_batch", fields: [from_batch_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  to_batch           batch                         @relation("enrollment_transfers_to_batch", fields: [to_batch_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  from_enrollment    enrollments                   @relation("enrollment_transfers_from_enrollment", fields: [from_enrollment_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   users              users                         @relation(fields: [performed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  to_batch           batch                         @relation("enrollment_transfers_to_batch", fields: [to_batch_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  to_enrollment      enrollments                   @relation("enrollment_transfers_to_enrollment", fields: [to_enrollment_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  trainee            trainee                       @relation(fields: [trainee_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([trainee_id, created_at(sort: Desc), id(sort: Desc)], map: "idx_enrollment_transfers_trainee")
   @@index([to_enrollment_id], map: "idx_enrollment_transfers_to_enrollment")
@@ -416,9 +418,9 @@ model inventory {
   updated_by             String                   @db.Uuid
   updated_at             DateTime                 @default(now()) @db.Timestamptz(6)
   distribution_checklist distribution_checklist[]
-  inventory_transactions inventory_transactions[]
   programs               programs                 @relation(fields: [program_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   users                  users                    @relation(fields: [updated_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  inventory_transactions inventory_transactions[]
 
   @@unique([program_id, sizes], map: "uq_inventory_program_size")
   @@index([program_id, sizes], map: "idx_inventory_program_size")
@@ -434,8 +436,8 @@ model inventory_transactions {
   performed_by    String                          @db.Uuid
   remarks         String?
   created_at      DateTime                        @default(now()) @db.Timestamptz(6)
+  enrollments     enrollments?                    @relation(fields: [enrollment_id], references: [id], onUpdate: NoAction)
   inventory       inventory                       @relation(fields: [inventory_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  enrollments     enrollments?                    @relation(fields: [enrollment_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
   users           users                           @relation(fields: [performed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([inventory_id, created_at(sort: Desc), id(sort: Desc)], map: "idx_inventory_transactions_history")
@@ -449,15 +451,15 @@ model learning_outcome {
   outcome_number         Int                          @db.SmallInt
   outcome_description    String
   sort_order             Int                          @default(0)
-  competency             competency                   @relation(fields: [competency_id], references: [competency_id], onDelete: Cascade, onUpdate: NoAction)
-  trainee_outcome_status trainee_outcome_status[]
   is_active              Boolean                      @default(true)
   updated_at             DateTime                     @default(now()) @db.Timestamptz(3)
   updated_by             String?                      @db.Uuid
+  competency             competency                   @relation(fields: [competency_id], references: [competency_id], onDelete: Cascade, onUpdate: NoAction)
   updater                users?                       @relation("learning_outcome_updated_by", fields: [updated_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   assessment_history     outcome_assessment_history[]
+  trainee_outcome_status trainee_outcome_status[]
 
-  @@unique([competency_id, outcome_number], map: "learning_outcome_competency_id_outcome_number_key")
+  @@unique([competency_id, outcome_number])
   @@index([competency_id], map: "idx_learning_outcome_competency")
 }
 
@@ -472,7 +474,6 @@ model official_receipts {
   id                 String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   enrollment_id      String               @db.Uuid
   or_number          String               @unique @db.VarChar(50)
-  idempotency_key    String?              @unique @db.VarChar(255)
   base_fee           Decimal              @db.Decimal(10, 2)
   amount             Decimal              @db.Decimal(10, 2)
   payment_date       DateTime             @db.Date
@@ -481,6 +482,7 @@ model official_receipts {
   remarks            String?
   confirmed_by       String?              @db.Uuid
   created_at         DateTime             @default(now()) @db.Timestamptz(6)
+  idempotency_key    String?              @unique @db.VarChar(255)
   insurance_coverage insurance_coverage[]
   users              users?               @relation(fields: [confirmed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   enrollments        enrollments          @relation(fields: [enrollment_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -489,7 +491,7 @@ model official_receipts {
   @@index([payment_date(sort: Desc)], map: "idx_official_receipts_payment_date")
   @@index([created_at(sort: Desc)], map: "idx_official_receipts_created_at")
   @@index([amount], map: "idx_official_receipts_amount")
-  @@index([or_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "idx_official_receipts_or_number_trgm")
+  @@index([or_number(ops: raw("gin_trgm_ops"))], map: "idx_official_receipts_or_number_trgm", type: Gin)
   @@index([reason_of_dues], map: "idx_official_receipts_reason")
   @@index([payment_method], map: "idx_official_receipts_method")
   @@index([confirmed_by], map: "idx_official_receipts_confirmed_by")
@@ -517,12 +519,13 @@ model programs {
   batch                            batch[]
   batch_seq                        batch_seq[]
   competency                       competency[]
+  competency_setup_history         competency_setup_history[]
   ctrl_num_seq                     ctrl_num_seq[]
   inventory                        inventory[]
   program_schedule                 program_schedule[]
   users_programs_created_byTousers users                      @relation("programs_created_byTousers", fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   users_programs_updated_byTousers users                      @relation("programs_updated_byTousers", fields: [updated_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  competency_setup_history         competency_setup_history[]
+  roster_export_logs roster_export_log[]
 
   @@index([is_active], map: "idx_programs_active")
 }
@@ -549,14 +552,14 @@ model request_form {
   is_window_open      Boolean                        @default(false)
   requested_at        DateTime                       @default(now()) @db.Timestamptz(6)
   remarks             String?
+  certified           Boolean                        @default(false)
+  certified_at        DateTime?                      @db.Timestamptz(6)
   /// Paper form number, made by the system (MCCTEST00 and a running number).
   control_number      String?                        @unique @db.VarChar(30)
   /// Pipeline status. request_status is the older, coarser column.
   pipeline_status     clearance_request_status_enum? @default(PENDING_VALIDATION)
-  certified           Boolean                        @default(false)
-  certified_at        DateTime?                      @db.Timestamptz(6)
-  status_history      clearance_status_history[]
   clearance           clearance?
+  status_history      clearance_status_history[]
   certificate_type    certificate_type               @relation(fields: [certificate_type_id], references: [certificate_type_id], onDelete: NoAction, onUpdate: NoAction)
   enrollments         enrollments                    @relation(fields: [enrollment_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
@@ -594,9 +597,9 @@ model requirement_checklist_history {
   changed_by               String                @db.Uuid
   changed_at               DateTime              @default(now()) @db.Timestamptz(6)
   remarks                  String?
-  requirement_checklist    requirement_checklist @relation(fields: [requirement_checklist_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  enrollments              enrollments           @relation(fields: [enrollment_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   users                    users                 @relation(fields: [changed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  enrollments              enrollments           @relation(fields: [enrollment_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  requirement_checklist    requirement_checklist @relation(fields: [requirement_checklist_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([requirement_checklist_id, changed_at(sort: Desc), id(sort: Desc)], map: "idx_requirement_history_checklist")
 }
@@ -613,7 +616,7 @@ model sessions {
 
 model trainee {
   id                    String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  users_id              String?                @unique(map: "trainee_users_id_key") @db.Uuid
+  users_id              String?                @unique @db.Uuid
   contact_number        String                 @db.VarChar(15)
   street_address        String                 @db.VarChar(100)
   barangay              String                 @db.VarChar(100)
@@ -631,8 +634,8 @@ model trainee {
   pwd                   Boolean                @default(false)
   employment_status     employment_status_enum
   employment_type       employment_type_enum
-  enrollments           enrollments[]
   enrollment_transfers  enrollment_transfers[]
+  enrollments           enrollments[]
   insurance_coverage    insurance_coverage[]
   users                 users?                 @relation(fields: [users_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   trainee_beneficiaries trainee_beneficiaries?
@@ -661,13 +664,13 @@ model trainee_outcome_status {
   date_checked        DateTime?               @db.Date
   remarks             String?
   checked_by          String?                 @db.Uuid
+  assessment_method   assessment_method_enum?
+  updated_at          DateTime                @default(now()) @db.Timestamptz(3)
   users               users?                  @relation(fields: [checked_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   enrollments         enrollments             @relation(fields: [enrollment_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   learning_outcome    learning_outcome        @relation(fields: [learning_outcome_id], references: [learning_outcome_id], onDelete: NoAction, onUpdate: NoAction)
-  assessment_method   assessment_method_enum?
-  updated_at          DateTime                @default(now()) @db.Timestamptz(3)
 
-  @@unique([enrollment_id, learning_outcome_id], map: "trainee_outcome_status_enrollment_id_learning_outcome_id_key")
+  @@unique([enrollment_id, learning_outcome_id])
   @@index([enrollment_id], map: "idx_outcome_enrollment")
 }
 
@@ -687,9 +690,9 @@ model training_session {
   session_id                String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   batch_id                  String               @db.Uuid
   session_date              DateTime             @db.Date
-  hours                     Decimal              @db.Decimal(5, 2)
   topics_covered            String?
   created_by                String               @db.Uuid
+  hours                     Decimal              @db.Decimal(5, 2)
   updated_at                DateTime             @default(now()) @db.Timestamptz(6)
   updated_by                String?              @db.Uuid
   attendance                attendance[]
@@ -721,8 +724,8 @@ model attendance_history {
   changed_by       String                  @db.Uuid
   changed_at       DateTime                @default(now()) @db.Timestamptz(6)
   reason           String?
-  training_session training_session?       @relation(fields: [session_id], references: [session_id], onDelete: SetNull, onUpdate: NoAction)
   users            users                   @relation(fields: [changed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  training_session training_session?       @relation(fields: [session_id], references: [session_id], onUpdate: NoAction)
 
   @@index([session_id, changed_at(sort: Desc)], map: "idx_attendance_history_session")
   @@index([enrollment_id, changed_at(sort: Desc)], map: "idx_attendance_history_enrollment")
@@ -753,22 +756,28 @@ model users {
   email                               String?                         @unique
   announcements                       announcements[]
   attendance                          attendance[]
+  attendance_updated_by               attendance[]                    @relation("attendance_updated_by")
+  attendance_history                  attendance_history[]
   batch                               batch[]
   batches_start_confirmed             batch[]                         @relation("batch_start_date_confirmed_by")
   batch_schedule_history              batch_schedule_history[]
+  clearance_encoder_processing        clearance[]                     @relation("clearance_encoder_processed_by")
+  clearance_registrar_validations     clearance[]                     @relation("clearance_registrar_validated_by")
   clearance                           clearance[]
   clearance_trainer_validations       clearance[]                     @relation("clearance_trainer_validated_by")
-  clearance_registrar_validations     clearance[]                     @relation("clearance_registrar_validated_by")
-  clearance_encoder_processing        clearance[]                     @relation("clearance_encoder_processed_by")
-  clearance_status_changes            clearance_status_history[]      @relation("clearance_history_changed_by")
   clearance_approval                  clearance_approval[]
+  clearance_status_changes            clearance_status_history[]      @relation("clearance_history_changed_by")
+  competencies_updated                competency[]                    @relation("competency_updated_by")
+  competency_setup_history            competency_setup_history[]
   distribution_checklist              distribution_checklist[]
-  enrollments                         enrollments[]
   enrollment_transfers                enrollment_transfers[]
+  enrollments                         enrollments[]
   generated_certificate               generated_certificate[]
   inventory                           inventory[]
   inventory_transactions              inventory_transactions[]
+  learning_outcomes_updated           learning_outcome[]              @relation("learning_outcome_updated_by")
   official_receipts                   official_receipts[]
+  outcome_assessments                 outcome_assessment_history[]
   programs_programs_created_byTousers programs[]                      @relation("programs_created_byTousers")
   programs_programs_updated_byTousers programs[]                      @relation("programs_updated_byTousers")
   requirement_checklist               requirement_checklist[]
@@ -779,65 +788,49 @@ model users {
   trainer                             trainer?
   training_session                    training_session[]
   training_session_updated_by         training_session[]              @relation("training_session_updated_by")
-  attendance_history                  attendance_history[]
-  attendance_updated_by               attendance[]                    @relation("attendance_updated_by")
   user_role                           user_role[]
-  withdrawal_request                  withdrawal_request[]
-  withdrawal_registrar_validations    withdrawal_request[]            @relation("withdrawal_registrar_validated_by")
-  withdrawal_trainer_validations      withdrawal_request[]            @relation("withdrawal_trainer_validated_by")
   withdrawal_admin_signoffs           withdrawal_request[]            @relation("withdrawal_admin_signed_off_by")
+  withdrawal_registrar_validations    withdrawal_request[]            @relation("withdrawal_registrar_validated_by")
+  withdrawal_request                  withdrawal_request[]
+  withdrawal_trainer_validations      withdrawal_request[]            @relation("withdrawal_trainer_validated_by")
   withdrawal_status_changes           withdrawal_status_history[]     @relation("withdrawal_history_changed_by")
-  competencies_updated                competency[]                    @relation("competency_updated_by")
-  learning_outcomes_updated           learning_outcome[]              @relation("learning_outcome_updated_by")
-  competency_setup_history            competency_setup_history[]
-  outcome_assessments                 outcome_assessment_history[]
+  roster_exports roster_export_log[]
 
-  @@index([system_id(ops: raw("gin_trgm_ops"))], type: Gin, map: "idx_users_system_id_trgm")
+  @@index([system_id(ops: raw("gin_trgm_ops"))], map: "idx_users_system_id_trgm", type: Gin)
   @@index([first_name(ops: raw("gin_trgm_ops"))], map: "idx_users_first_name_trgm", type: Gin)
   @@index([last_name(ops: raw("gin_trgm_ops"))], map: "idx_users_last_name_trgm", type: Gin)
 }
 
 model withdrawal_request {
-  withdrawal_request_id String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  enrollment_id         String              @db.Uuid
-  requested_reason      String
-  date_requested        DateTime            @db.Date
-  flagged_by_system     Boolean             @default(false)
-  request_status        request_status_enum @default(PENDING)
-  surrendered_id        Boolean             @default(false)
-  reviewed_by           String?             @db.Uuid
-  date_reviewed         DateTime?           @db.Date
-  remarks               String?
-
-  // Multi-role approval pipeline (MP-45). reviewed_by / date_reviewed / remarks are
-  // legacy: kept until confirmed removable, new code uses the role-specific columns
-  // below. surrendered_id (above) is reused as the registrar's "ID surrendered"
-  // checklist item, so the existing name stays.
-  //
-  // Flow (decision D-06, sequential): PENDING_VALIDATION -> trainer validates ->
-  // TRAINER_VALIDATED -> registrar validates -> PENDING_ADMIN_SIGNOFF -> admin signs
-  // off -> APPROVED. The admin only sees requests both have validated. The registrar
-  // can act only on TRAINER_VALIDATED; the trainer only on PENDING_VALIDATION.
-  withdrawal_status      withdrawal_status_enum @default(PENDING_VALIDATION)
-  finances_cleared       Boolean                @default(false)
-  documents_submitted    Boolean                @default(false)
-  registrar_remarks      String?
-  registrar_validated_by String?                @db.Uuid
-  registrar_validated_at DateTime?              @db.Timestamptz(6)
-  trainer_validated      Boolean                @default(false)
-  trainer_remarks        String?
-  trainer_validated_by   String?                @db.Uuid
-  trainer_validated_at   DateTime?              @db.Timestamptz(6)
-  admin_signed_off_by    String?                @db.Uuid
-  admin_signed_off_at    DateTime?              @db.Timestamptz(6)
+  withdrawal_request_id  String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  enrollment_id          String                      @db.Uuid
+  requested_reason       String
+  date_requested         DateTime                    @db.Date
+  flagged_by_system      Boolean                     @default(false)
+  request_status         request_status_enum         @default(PENDING)
+  surrendered_id         Boolean                     @default(false)
+  reviewed_by            String?                     @db.Uuid
+  date_reviewed          DateTime?                   @db.Date
+  remarks                String?
   admin_remarks          String?
-
-  enrollments         enrollments                 @relation(fields: [enrollment_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  users               users?                      @relation(fields: [reviewed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  registrar_validator users?                      @relation("withdrawal_registrar_validated_by", fields: [registrar_validated_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  trainer_validator   users?                      @relation("withdrawal_trainer_validated_by", fields: [trainer_validated_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  admin_signer        users?                      @relation("withdrawal_admin_signed_off_by", fields: [admin_signed_off_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  status_history      withdrawal_status_history[]
+  admin_signed_off_at    DateTime?                   @db.Timestamptz(6)
+  admin_signed_off_by    String?                     @db.Uuid
+  documents_submitted    Boolean                     @default(false)
+  finances_cleared       Boolean                     @default(false)
+  registrar_remarks      String?
+  registrar_validated_at DateTime?                   @db.Timestamptz(6)
+  registrar_validated_by String?                     @db.Uuid
+  trainer_remarks        String?
+  trainer_validated      Boolean                     @default(false)
+  trainer_validated_at   DateTime?                   @db.Timestamptz(6)
+  trainer_validated_by   String?                     @db.Uuid
+  withdrawal_status      withdrawal_status_enum      @default(PENDING_VALIDATION)
+  admin_signer           users?                      @relation("withdrawal_admin_signed_off_by", fields: [admin_signed_off_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  enrollments            enrollments                 @relation(fields: [enrollment_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  registrar_validator    users?                      @relation("withdrawal_registrar_validated_by", fields: [registrar_validated_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users                  users?                      @relation(fields: [reviewed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  trainer_validator      users?                      @relation("withdrawal_trainer_validated_by", fields: [trainer_validated_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  status_history         withdrawal_status_history[]
 
   @@index([enrollment_id], map: "idx_withdrawal_enrollment")
   @@index([withdrawal_status], map: "idx_withdrawal_status")
@@ -851,10 +844,29 @@ model withdrawal_status_history {
   changed_by            String                  @db.Uuid
   changed_at            DateTime                @default(now()) @db.Timestamptz(6)
   remarks               String?
-  withdrawal_request    withdrawal_request      @relation(fields: [withdrawal_request_id], references: [withdrawal_request_id], onDelete: NoAction, onUpdate: NoAction)
   changed_by_user       users                   @relation("withdrawal_history_changed_by", fields: [changed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  withdrawal_request    withdrawal_request      @relation(fields: [withdrawal_request_id], references: [withdrawal_request_id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([withdrawal_request_id, changed_at(sort: Desc)], map: "idx_withdrawal_history_request_changed")
+}
+
+model roster_export_log {
+  id                String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  exported_by       String                   @db.Uuid
+  scope             roster_export_scope_enum
+  batch_id          String?                  @db.Uuid
+  program_id        String?                  @db.Uuid
+  trainee_count     Int
+  included_inactive Boolean                  @default(false)
+  exported_at       DateTime                 @default(now()) @db.Timestamptz(6)
+
+  users             users                    @relation(fields: [exported_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  batch             batch?                   @relation(fields: [batch_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  programs          programs?                @relation(fields: [program_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([exported_by, exported_at(sort: Desc)], map: "idx_roster_export_log_exported_by")
+  @@index([batch_id], map: "idx_roster_export_log_batch")
+  @@index([program_id], map: "idx_roster_export_log_program")
 }
 
 enum withdrawal_status_enum {
@@ -1080,4 +1092,9 @@ enum user_role_enum {
   TRAINER
   TRAINEE
   ENCODER
+}
+
+enum roster_export_scope_enum {
+  BATCH
+  PROGRAM
 }
