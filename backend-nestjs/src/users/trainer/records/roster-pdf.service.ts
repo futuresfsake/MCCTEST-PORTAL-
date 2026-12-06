@@ -164,11 +164,11 @@ export class RosterPdfService {
 
     const columns = [
       { label: '#', width: 28 },
-      { label: 'Trainee Name', width: 220 },
-      { label: 'System ID', width: 110 },
-      { label: 'Enrollment Status', width: 125 },
-      { label: 'Contact Number', width: 130 },
-      { label: 'Hours Completed', width: 156 },
+      { label: 'Trainee Name', width: 215 },
+      { label: 'System ID', width: 105 },
+      { label: 'Enrollment Status', width: 120 },
+      { label: 'Contact Number', width: 125 },
+      { label: 'Hours Completed', width: 145 },
     ];
 
     const tableWidth = columns.reduce(
