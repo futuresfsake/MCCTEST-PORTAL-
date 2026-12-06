@@ -10,24 +10,24 @@ Route `/admin/import-data`, `ADMIN` only. Criteria copied from Jira on 2026-11-2
 
 ## MP-44: Legacy Data Import — Excel Student Records Ingestion
 
-Jira status on 2026-12-02: **In Progress** (Sprint 5). 12 criteria.
+Jira status on 2026-12-02: **In Progress** (Sprint 5). 12 criteria. **Built, not merged**: 11 PASS, 1 PARTIAL (DI-1, .xls). The PM applies the migration to Supabase.
 
 ### Acceptance Criteria
 
 | # | Criteria | Status | Notes |
 |---|---|---|---|
-| DI-1 | Admin can upload an Excel file (`.xlsx` / `.xls`) from the import page. | NOT VERIFIED | TC-01, TC-02, TC-13. Files 1 and 6 |
-| DI-2 | The system parses the file and maps columns to the expected database fields. | NOT VERIFIED | TC-01, TC-09, TC-13, TC-14. Files 1, 5 and 6 |
-| DI-3 | Data is cleaned: whitespace trimmed, dates standardized, casing normalized. | NOT VERIFIED | TC-03. File 2 |
-| DI-4 | Each row is validated against database constraints before insertion. | NOT VERIFIED | TC-04. File 3 |
-| DI-5 | A preview screen shows valid rows (ready to import) and flagged rows (errors/warnings) with clear reasons. | NOT VERIFIED | TC-01, TC-03, TC-04. Files 1 to 3 |
-| DI-6 | On confirmation, valid rows are inserted in a single transaction — if the transaction fails, nothing is inserted. | NOT VERIFIED | TC-05, TC-13. Files 1 and 6 |
-| DI-7 | Rejected/flagged rows can be downloaded as an annotated Excel file showing why each was rejected. | NOT VERIFIED | TC-06. File 3 |
-| DI-8 | Duplicate detection: students already in the system are flagged, not duplicated. | NOT VERIFIED | TC-07. File 4, after File 1 is imported |
-| DI-9 | Enrollment status is inferred from existing system records, not from a column in the Excel file. | NOT VERIFIED | TC-08. Files 1 and 4 |
-| DI-10 | Only Admin role can access the import page and endpoints; other roles get 403. | NOT VERIFIED | TC-10. No file needed |
-| DI-11 | Large files (1,000+ rows) are handled without timeout — use streaming or chunked processing if needed. | NOT VERIFIED | TC-11. **No test file yet**: the five files have 100 rows each |
-| DI-12 | Import history is logged: who imported, when, how many records inserted, how many rejected. | NOT VERIFIED | TC-12. Files 1 and 4 |
+| DI-1 | Admin can upload an Excel file (`.xlsx` / `.xls`) from the import page. | PARTIAL | TC-01, TC-02, TC-13. Files 1 and 6. .xlsx passes. An .xls file is refused with a message to save it as .xlsx: the project's Excel library (ExcelJS) cannot read .xls, and adding one that can needs the team's OK |
+| DI-2 | The system parses the file and maps columns to the expected database fields. | PASS | TC-01, TC-09, TC-13, TC-14. Files 1, 5 and 6. Every row of Files 1, 5 and 6 matched the expected CSV. Title, trainer block, merged batch cells, two header rows, footer and the second sheet handled |
+| DI-3 | Data is cleaned: whitespace trimmed, dates standardized, casing normalized. | PASS | TC-03. File 2. Every row of File 2 matched |
+| DI-4 | Each row is validated against database constraints before insertion. | PASS | TC-04. File 3. 22 rejected and 11 warnings in File 3, the same rows as the expected CSV |
+| DI-5 | A preview screen shows valid rows (ready to import) and flagged rows (errors/warnings) with clear reasons. | PASS | TC-01, TC-03, TC-04. Files 1 to 3. Checked in the browser with File 3 |
+| DI-6 | On confirmation, valid rows are inserted in a single transaction — if the transaction fails, nothing is inserted. | PASS | TC-05, TC-13. Files 1 and 6. A failure forced on the last insert left no user, trainee or history row |
+| DI-7 | Rejected/flagged rows can be downloaded as an annotated Excel file showing why each was rejected. | PASS | TC-06. File 3. 22 rows with the reason. The `=HYPERLINK` and `+1+2` names are text cells; the sheet has no formula |
+| DI-8 | Duplicate detection: students already in the system are flagged, not duplicated. | PASS | TC-07. File 4, after File 1 is imported. 15 already in the system, 3 repeated in the file, +82 trainees, nobody twice |
+| DI-9 | Enrollment status is inferred from existing system records, not from a column in the Excel file. | PASS | TC-08. Files 1 and 4. The preview shows the status from the trainee's latest enrollment in the system. REMARKS creates or changes nothing |
+| DI-10 | Only Admin role can access the import page and endpoints; other roles get 403. | PASS | TC-10. No file needed. Registrar, Encoder, Trainer and Trainee get 403 on every endpoint; the page sends the Registrar to /403 |
+| DI-11 | Large files (1,000+ rows) are handled without timeout — use streaming or chunked processing if needed. | PASS | TC-11. **No test file yet**: the five files have 100 rows each. A generated file of 1,200 rows: preview about 0.6 s, import about 4 s |
+| DI-12 | Import history is logged: who imported, when, how many records inserted, how many rejected. | PASS | TC-12. Files 1 and 4. File 1: 92 inserted, 8 not imported. File 4: 82 and 18. The history cannot be changed or deleted |
 
 ---
 
@@ -61,6 +61,33 @@ The importer is not built yet. The expected outcomes assume these rules:
 9. `trainee.employment_type` is required, but the template has no column for it, so it defaults to `NA`.
 10. The Trainer's Profile block and SESSION are not imported, so errors in them do not affect trainee rows.
 11. If the program in the batch title (for example `BATCH 71 AUTOCAD`) is not in the system, the whole file is refused before the preview.
+
+### How It Was Checked
+
+On a throwaway Postgres 17 outside the repository, then shut down. Nothing was run on Supabase.
+
+- All 23 migrations applied to an empty database. The schema on `dev` plus only `20261206_data_import_history` shows no drift.
+- 116 API checks against the built backend, all passed: every role, wrong files (.csv, .pdf, renamed .csv, .xls, empty, over 10 MB), the unknown program, every row of the six test files against `expected/`, the download, the imports, duplicates, the status from the system, a forced failure, two imports of the same file at the same moment (one wins, the other imports nothing), history and paging, and 1,200 rows.
+- 20 checks on the real page in headless Edge as Admin and Registrar.
+- The 317 existing unit tests pass.
+
+### Decisions Made While Building
+
+| # | Decision | Why |
+|---|----------|-----|
+| 1 | Rules 1 to 11 above are applied as written | No other answer from the product owner yet |
+| 2 | Imported trainees are stored as history: a user row (`first3.lastname_mcctest`, default password) with `is_active = false`, so they cannot log in. The Registrar finds them with the existing trainee search when enrolling | Team lead's call. The trainee's name is stored on the user row, so the row is still needed. **Open for the PM:** re-enrolling an existing trainee does not switch the account on or show a password, so a re-enrolled imported trainee cannot log in yet. That fix is in enrollment, outside MP-44 (same gap as to-be-discussed item 9 if withdrawn accounts are switched off) |
+| 3 | No batch or enrollment is created. The training dates, schedule and hours are checked and shown, not saved | DI-9: the status comes from the system's records |
+| 4 | A name that matches a trainee in the system with a different date of birth is a warning | Rule 6, and File 4 rows 24 to 26 |
+| 5 | Confirm reads and checks the file again, then inserts under a lock, one import at a time | The database may change between preview and confirm |
+| 6 | The history keeps the file name and program, and cannot be changed, like the other histories | DI-12 and TC-12 |
+
+### Notes on the Test Files
+
+- File 4: rows copied from File 1 kept their own Age, so the rows already in the system and row 89 also get an "Age does not match" warning. The import counts are not affected.
+- File 4 rows 27 (Fernandez Queenie), 33 (Monteclaro Nestor) and 74 (Tan Princess) share a name with a File 1 trainee and get the same-name warning.
+- File 5: PWD written as Y / N is shown as cleaned.
+- `test_xlsxfiles/` is linked above but is not in the repository.
 
 ---
 
