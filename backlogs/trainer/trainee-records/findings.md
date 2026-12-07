@@ -13,9 +13,9 @@ All items below are **OPEN** (confirmed in code, not yet fixed).
 
 | # | Ref | Finding | Where |
 |---|---|---|---|
-| 1 | SEC-03 | `roster_export_log` has no `ENABLE ROW LEVEL SECURITY` (DB shows `relrowsecurity = f`) | `prisma/migrations/20261206_add_roster_export_log/migration.sql` |
+| 1 | SEC-03, RC-33 | `roster_export_log` has no `ENABLE ROW LEVEL SECURITY` (DB shows `relrowsecurity = f`) | `prisma/migrations/20261206_add_roster_export_log/migration.sql` |
 | 2 | RC-3, RC-8 | CANCELLED batches are still returned by `getBatchRoster` and `getBatchExportData` when called by id | `records.service.ts` |
-| 3 | TECH-07 | `search` accepts a NUL byte (`%00`), which causes a Postgres 500 | `dto/roster-query.dto.ts` |
+| 3 | RC-7, TECH-07 | `search` accepts a NUL byte (`%00`), which causes a Postgres 500 | `dto/roster-query.dto.ts` |
 
 ## 2. Functional gaps
 
@@ -24,7 +24,7 @@ All items below are **OPEN** (confirmed in code, not yet fixed).
 | 4 | RC-23, RC-28 | Empty export returns 200 with a blank PDF and writes a `trainee_count = 0` log row. It should return 409 and write no row. The frontend does not disable the export buttons. | `records.controller.ts`, `records.service.ts`, `TrainerRecordsPage.tsx` |
 | 5 | RC-10 | The roster returns `enrollmentId` but no `traineeId`, and the name is plain text, so there is no link to the Trainee Profile | `records.service.ts`, `TrainerRecordsPage.tsx` |
 | 6 | RC-8, RC-9 | `getPrograms` has no trainee counts, status breakdown or enrolled/capacity figures | `records.service.ts` |
-| 7 | RC-15, TC-04 | Multi-word search ("Juan Cruz") matches nothing because the full string is tested per column | `records.service.ts` |
+| 7 | RC-11, RC-15, TC-04 | Multi-word search ("Juan Cruz") matches nothing because the full string is tested per column | `records.service.ts` |
 | 8 | RC-19 | The PDF has no "Page X of Y" footer (needs `bufferPages: true`) | `roster-pdf.service.ts` |
 | 9 | RC-21 | The PDF uses built-in Helvetica, not an embedded Unicode font, so accents beyond Latin-1 fail | `roster-pdf.service.ts` |
 | 10 | RC-21 | Fixed `rowHeight = 30` with `ellipsis: true` truncates long names | `roster-pdf.service.ts` |
@@ -34,7 +34,7 @@ All items below are **OPEN** (confirmed in code, not yet fixed).
 
 | # | Ref | Finding |
 |---|---|---|
-| 12 | RC-35, RC-36 | Export and load errors show plain text with no Retry action |
+| 12 | RC-35 (export), RC-36 (load) | Export and load errors show plain text with no Retry action. RC-35 requires Retry on export. RC-36 only requires an error state, so Retry on load is a UX improvement, not an AC miss |
 | 13 | n/a | Roster load has no `AbortController` (the `active` flag only stops state updates) |
 | 14 | n/a | `searchInput` initialises from the URL only on mount, so Back/Forward leaves it out of sync |
 | 15 | n/a | Export Batch PDF is disabled while `loadingRoster` is true, though the export is independent |

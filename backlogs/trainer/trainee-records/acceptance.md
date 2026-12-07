@@ -175,6 +175,8 @@ Editing trainee data, the full profile in the PDF, a printable signing sheet or 
 
 ## Test Cases
 
+TC-16 to TC-21 are regression cases for the audit findings in `findings.md`.
+
 ### TC-01: Access
 - **AC:** RC-1, RC-2, RC-5
 - **Priority:** Critical
@@ -270,6 +272,43 @@ Editing trainee data, the full profile in the PDF, a printable signing sheet or 
 - **Steps:** Apply all migrations to an empty database and run `prisma migrate diff`.
 - **Expected:** No drift for the new table.
 
+### TC-16: Cancelled batch by id (finding 2)
+- **AC:** RC-3, RC-8
+- **Priority:** High
+- **Precondition:** A `CANCELLED` batch that belongs to the trainer.
+- **Steps:** Call `/batches/:batchId/roster` and `/batches/:batchId/roster.pdf` with that batch id.
+- **Expected:** 404 on both, the same as a batch the trainer does not own. No log row is written.
+
+### TC-17: Hostile search input (findings 3, 7)
+- **AC:** RC-7, RC-11, RC-15, TECH-07
+- **Priority:** High
+- **Steps:** Call the roster with `?search=%00`, with 101 characters, with `Juan Cruz`, and with `Cruz Juan`.
+- **Expected:** `%00` and 101 characters return 400, never 500. Both multi-word searches find the same trainee, and the result matches the Trainees page (MP-50).
+
+### TC-18: Row Level Security (finding 1)
+- **AC:** SEC-03, RC-33
+- **Priority:** High
+- **Steps:** After all migrations, run `select relname, relrowsecurity from pg_class` for `roster_export_log`.
+- **Expected:** `relrowsecurity = t`. The append-only triggers still block update and delete.
+
+### TC-19: Export edge cases (findings 4, 8 to 11)
+- **AC:** RC-19, RC-21, RC-22, RC-23, RC-28
+- **Priority:** High
+- **Steps:** Export a batch with no listed trainee (with and without the tick box). Export a batch whose name is only `///`. Export a trainee with a name that has Filipino and non-Latin-1 letters and a name of 150 characters.
+- **Expected:** The empty export returns 409, writes no log row, and the button is disabled. The file name falls back to a default. Names print in an embedded font, wrap, and the row grows. Every page shows "Page X of Y".
+
+### TC-20: Roster page state (findings 5, 12 to 15)
+- **AC:** RC-10, RC-35, RC-36
+- **Priority:** Medium
+- **Steps:** Search, filter and page, then press Back and Forward. Type fast to cause overlapping requests. Stop the API, then press Export and reload the roster. While the roster loads, press Export Batch PDF.
+- **Expected:** The search box always matches the URL. Only the last response is shown and earlier requests are aborted. Both errors show a Retry that works. Export is allowed while the roster loads. A trainee name opens `/trainer/trainees/:id`.
+
+### TC-21: Engineering gates (findings 16 to 19)
+- **AC:** Definition of Done
+- **Priority:** High
+- **Steps:** Run backend and frontend `eslint`, and the backend unit tests for `users/trainer/records/`.
+- **Expected:** No lint errors or warnings. The batch limit is one named constant. Spec files cover service logic, DTO validation, controller guards and user id, PDF output and export logging.
+
 ---
 
-## Summary: 0 PASS, 38 NOT STARTED (38 criteria), 15 test cases
+## Summary: 0 PASS, 38 NOT STARTED (38 criteria), 21 test cases
