@@ -356,6 +356,74 @@ describe('ClearanceService (trainee)', () => {
       expect(query.where.AND).toHaveLength(6);
     });
 
+    // MP-62 F-1 (CR-4, CR-21): the registrar's own decisions are read from the
+    // clearance row, so a request stays listed after the Encoder moves it on.
+    const whereOf = (call: unknown[]) =>
+      (call[0] as { where: Prisma.request_formWhereInput }).where;
+
+    it.each([
+      ['VALIDATED', 'CLEARED'],
+      ['REJECTED', 'NOT_CLEARED'],
+    ] as const)(
+      '"%s by me" lists this registrar\'s decisions whatever the current status',
+      async (status, clearanceStatus) => {
+        await service.listForRegistrar(registrarId, { status });
+
+        const where = whereOf(
+          prisma.request_form.findMany.mock.calls[0] as unknown[],
+        );
+        expect(where.pipeline_status).toEqual({ not: null });
+        expect(where.clearance).toEqual({
+          is: {
+            registrar_validated_by: registrarId,
+            clearance_status: clearanceStatus,
+          },
+        });
+        expect(prisma.request_form.count).toHaveBeenCalledWith({ where });
+      },
+    );
+
+    it('"Waiting for me" and "All" are not limited to this registrar', async () => {
+      await service.listForRegistrar(registrarId, { status: 'WAITING' });
+      await service.listForRegistrar(registrarId, { status: 'ALL' });
+
+      const [waiting, all] = prisma.request_form.findMany.mock.calls.map(
+        (call: unknown[]) => whereOf(call),
+      );
+      expect(waiting.pipeline_status).toBe(Status.TRAINER_VALIDATED);
+      expect(waiting.clearance).toBeUndefined();
+      expect(all.pipeline_status).toEqual({ not: null });
+      expect(all.clearance).toBeUndefined();
+    });
+
+    it.each([
+      ['ALL', { registrar_validated_by: registrarId }],
+      [
+        'REGISTRAR_VALIDATED',
+        { registrar_validated_by: registrarId, clearance_status: 'CLEARED' },
+      ],
+      [
+        'REJECTED',
+        {
+          registrar_validated_by: registrarId,
+          clearance_status: 'NOT_CLEARED',
+        },
+      ],
+    ] as const)(
+      'the request history (%s) keeps a request the Encoder has processed or released',
+      async (status, clearance) => {
+        await service.listRegistrarHistory(registrarId, { status });
+
+        const where = whereOf(
+          prisma.request_form.findMany.mock.calls[0] as unknown[],
+        );
+        // Not limited to the status the registrar left it in.
+        expect(where.pipeline_status).toEqual({ not: null });
+        expect(where.clearance).toEqual({ is: clearance });
+        expect(prisma.request_form.count).toHaveBeenCalledWith({ where });
+      },
+    );
+
     it('validates to CLEARED and writes one history row in the same transaction', async () => {
       await service.registrarDecide(registrarId, requestId, validDecision);
 

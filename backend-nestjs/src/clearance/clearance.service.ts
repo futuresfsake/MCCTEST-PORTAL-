@@ -313,6 +313,32 @@ function dateOnly(value: Date | null | undefined): string | null {
   return value ? value.toISOString().slice(0, 10) : null;
 }
 
+/**
+ * The requests this registrar decided, whatever happened to them afterwards.
+ * The decision is kept on the clearance row (`registrar_validated_by` and
+ * `clearance_status`), so a request the Encoder processes or releases stays in
+ * the registrar's history (MP-62 F-1, CR-4, CR-21). Only the Registrar step
+ * sets `registrar_validated_by`; it saves CLEARED to validate and NOT_CLEARED
+ * to reject.
+ */
+function registrarDecisionWhere(
+  userId: string,
+  decision: 'ALL' | 'VALIDATED' | 'REJECTED',
+): Prisma.request_formWhereInput {
+  return {
+    clearance: {
+      is: {
+        registrar_validated_by: userId,
+        ...(decision === 'VALIDATED'
+          ? { clearance_status: clearance_status_enum.CLEARED }
+          : decision === 'REJECTED'
+            ? { clearance_status: clearance_status_enum.NOT_CLEARED }
+            : {}),
+      },
+    },
+  };
+}
+
 function registrarSearchWhere(search?: string): Prisma.request_formWhereInput {
   const terms = (search ?? '').split(/\s+/).filter(Boolean);
   if (terms.length === 0) return {};
@@ -909,13 +935,9 @@ export class ClearanceService {
       pipeline_status:
         filter === 'WAITING'
           ? clearance_request_status_enum.TRAINER_VALIDATED
-          : filter === 'VALIDATED'
-            ? clearance_request_status_enum.REGISTRAR_VALIDATED
-            : filter === 'REJECTED'
-              ? clearance_request_status_enum.REJECTED
-              : { not: null },
+          : { not: null },
       ...(filter === 'VALIDATED' || filter === 'REJECTED'
-        ? { clearance: { is: { registrar_validated_by: userId } } }
+        ? registrarDecisionWhere(userId, filter)
         : {}),
       enrollments: {
         batch: {
@@ -956,16 +978,15 @@ export class ClearanceService {
     const limit = query.limit ?? DEFAULT_LIMIT;
     const status = query.status ?? 'ALL';
     const where: Prisma.request_formWhereInput = {
-      clearance: { is: { registrar_validated_by: userId } },
-      pipeline_status:
+      pipeline_status: { not: null },
+      ...registrarDecisionWhere(
+        userId,
         status === 'ALL'
-          ? {
-              in: [
-                clearance_request_status_enum.REGISTRAR_VALIDATED,
-                clearance_request_status_enum.REJECTED,
-              ],
-            }
-          : status,
+          ? 'ALL'
+          : status === clearance_request_status_enum.REJECTED
+            ? 'REJECTED'
+            : 'VALIDATED',
+      ),
       ...registrarSearchWhere(query.search),
     };
     const [rows, total] = await this.prisma.$transaction([
