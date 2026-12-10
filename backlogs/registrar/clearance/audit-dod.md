@@ -1,5 +1,18 @@
 # MP-62 Registrar Clearance Validation: Definition of Done audit
 
+## F-2 fix and R-3 correction (2026-12-10)
+
+| | |
+|---|---|
+| Commit | `07c5a63` on `fix/MP-62-registrar-history-scope`, after the re-check below |
+| F-2 | **Fixed.** `RegistrarClearanceDecisionDto.remarks` refuses a NUL character (`@NotContains`) with 400 "Remove the unsupported character", the same message as the trainer decision. Before, PostgreSQL refused the text and the API answered 500 |
+| Tests | 2 new unit tests (NUL on validate and on reject); both fail when the check is removed. Backend 387 of 387 (28 suites), lint and `tsc --noEmit` clean |
+| Run on a throwaway database | The branch's backend before the fix: NUL in a reject remark → 500. After: NUL on reject → 400, NUL on validate → 400, then a normal reject of the same request → 200, so the refused requests saved nothing |
+| R-3 | **Corrected.** The notes now say the F-1 fix was written 2026-12-02 and committed 2026-12-10 as `a37e0b8` |
+| Still open | F-3 (controller and query DTO tests), F-5 to F-7, R-1, R-2, R-4 (no PR yet) |
+
+---
+
 ## Re-check of the F-1 fix (2026-12-10)
 
 | | |
@@ -46,12 +59,12 @@
 |---|---|---|---|
 | R-1 | The history now relies on `clearance_status` never changing after the Registrar decision. True today, but the Encoder step (MP-63) is not built yet. If it ever writes `clearance_status`, decided requests move between "Validated by me" and "Rejected by me" or drop out | Low | When MP-63 is built, keep `clearance_status` as the Registrar left it, and add a test there. The code comment on `registrarDecisionWhere` already states this rule |
 | R-2 | The history column "Decision status" shows the request's current status ("Processed by encoder", "Released"), not what this registrar decided. Under "All decisions" a request the registrar validated reads only "Released" | Low | Optional: show "Validated by me" or "Rejected by me" next to the current status |
-| R-3 | The notes added to `acceptance.md` and this report say "Fixed 2026-12-02"; the commit is dated 2026-12-10 | Low | Use the commit date, or say when the fix was written and when it was committed |
+| R-3 | The notes added to `acceptance.md` and this report say "Fixed 2026-12-02"; the commit is dated 2026-12-10 | Low | Use the commit date, or say when the fix was written and when it was committed. **Corrected 2026-12-10** (see the top) |
 | R-4 | No PR is open for this branch | — | Open a PR into `dev` |
 
 ### Still open from the first audit
 
-F-2 (NUL character in the remark gives 500), F-3 (controller and query DTO tests; the history scoping gap in F-3 is now covered), F-5 to F-7 as listed below. Jira MP-62 status not re-checked in this re-check.
+F-2 was open at this re-check and is now fixed (`07c5a63`, see the top). F-3 (controller and query DTO tests; the history scoping gap in F-3 is now covered), F-5 to F-7 as listed below. Jira MP-62 status not re-checked in this re-check.
 
 ### Test data and clean-up
 
@@ -211,8 +224,8 @@ No MP-62 decision is logged in `backlogs/registrar/decisions.md`. Open questions
 
 | ID | Finding | Severity | Suggested action |
 |---|---|---|---|
-| F-1 | `listRegistrarHistory` and the "Validated by me" and "Rejected by me" filters also filter on the current `pipeline_status`. Once the Encoder processes a request it leaves the registrar's history (CR-21, CR-4, TC-09) | High | Scope by `clearance.registrar_validated_by = userId` alone, or by the registrar's own history row. Take the decision from `clearance_status` or that row. Add a test. **Fixed 2026-12-02 on `fix/MP-62-registrar-history-scope` (from `dev` `337d775`): the lists read the registrar's own decision from the clearance row (`registrar_validated_by` with `clearance_status` CLEARED or NOT_CLEARED), not the current status. 6 new unit tests (5 fail on the old code); API on a throwaway database: CR-21 and CR-4 pass after the request is set to PROCESSED (58 of 62, was 56). Not merged yet. Re-checked 2026-12-10 on `a37e0b8`: confirmed fixed (see the re-check at the top)** |
-| F-2 | A NUL character in `remarks` reaches PostgreSQL and returns 500 | Medium | Refuse control characters in the DTO (400). Add a test |
+| F-1 | `listRegistrarHistory` and the "Validated by me" and "Rejected by me" filters also filter on the current `pipeline_status`. Once the Encoder processes a request it leaves the registrar's history (CR-21, CR-4, TC-09) | High | Scope by `clearance.registrar_validated_by = userId` alone, or by the registrar's own history row. Take the decision from `clearance_status` or that row. Add a test. **Written 2026-12-02, committed 2026-12-10 as `a37e0b8` on `fix/MP-62-registrar-history-scope` (from `dev` `337d775`): the lists read the registrar's own decision from the clearance row (`registrar_validated_by` with `clearance_status` CLEARED or NOT_CLEARED), not the current status. 6 new unit tests (5 fail on the old code); API on a throwaway database: CR-21 and CR-4 pass after the request is set to PROCESSED (58 of 62, was 56). Not merged yet. Re-checked 2026-12-10 on `a37e0b8`: confirmed fixed (see the re-check at the top)** |
+| F-2 | A NUL character in `remarks` reaches PostgreSQL and returns 500 | Medium | Refuse control characters in the DTO (400). Add a test. **Fixed 2026-12-10 as `07c5a63`: 400 "Remove the unsupported character" on validate and reject, 2 new unit tests (see the top)** |
 | F-3 | 4 of 12 breaks missed. The controller and the query DTO have no tests | Medium | Add tests for the 404, the "Waiting for me" status, history scoping, the detail payments, the controller (route, role, user passed on) and the query DTO |
 | F-4 | Conflicts with MP-61 in `clearance.service.ts` | Medium | Agree the merge order. The second PR rebases and resolves |
 | F-5 | `remarks: null` on validate returns 400. MP-61 accepts it (R-3) | Low | Treat null as not sent, as MP-61 does |
