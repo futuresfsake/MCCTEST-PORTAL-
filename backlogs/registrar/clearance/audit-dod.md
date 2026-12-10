@@ -1,5 +1,70 @@
 # MP-62 Registrar Clearance Validation: Definition of Done audit
 
+## Re-check of the F-1 fix (2026-12-10)
+
+| | |
+|---|---|
+| Date | 2026-12-10 |
+| Audited | Branch `fix/MP-62-registrar-history-scope`, commit `a37e0b8` (1 commit, pushed, no PR yet). Working copy clean apart from an untracked `text.txt` |
+| Compared with | `origin/dev`: 1 ahead, 35 behind. Trial merge has no conflicts. `dev` changed only `backlogs/registrar/clearance/uat.md` meanwhile, so this branch leaves that file alone |
+| How it was run | Engineering checks on the branch. A break-it check on the fix. A throwaway PostgreSQL 17 cluster (local install, port 55462, its own data folder) with the 22 migrations, the TECH-03 enum and trainer-column fix, and made-up rows: 2 registrars, 8 requests. The branch's backend and frontend on their own ports. 36 API checks and 9 browser checks (headless Edge). The Encoder step is not built, so it was simulated with an SQL update to `PROCESSED` and `RELEASED` |
+| Not audited | The real Encoder step (MP-63 not built). F-2 and F-3 (out of scope of this fix). Timing on Supabase |
+
+### Verdict
+
+**The fix is correct and ready to merge into `dev`. It closes F-1: CR-4, CR-21 and TC-09 now pass. F-2 (NUL character gives 500) and the remaining F-3 tests are still open.**
+
+1. The lists now take the registrar's decision from the clearance row (`registrar_validated_by` and `clearance_status`), not from the current status. The clearance row is one per request (`request_form_id` is unique), and only the Trainer reject (with `registrar_validated_by` empty) and the Registrar decision write `clearance_status`, on this branch and on `dev`. So a decided request stays in the history whatever the Encoder does later.
+2. After the Encoder step was simulated, the history still showed all 3 of the registrar's decisions in the API and in the browser. Before the fix it showed 2.
+3. The 6 new unit tests catch the bug: the old code fails 5 of them, and 9 of 9 deliberate breaks of the fix were caught.
+
+### Checks
+
+| Check | Result |
+|---|---|
+| Backend lint, `tsc --noEmit`, `nest build`, `prisma validate` | Pass, 0 problems |
+| Backend tests | 385 of 385 (28 suites); clearance 113 of 113 |
+| Frontend | Not re-run: no frontend file changed |
+| Migrations | None added. The 22 migrations plus the known TECH-03 fix give 0 differences from `schema.prisma` |
+| Break-it (9 breaks, one at a time, file restored and checked with `git status`) | **9 of 9 caught**: the old code from `dev` (5 tests fail), VALIDATED or REJECTED ignoring `clearance_status`, CLEARED and NOT_CLEARED swapped, not scoped to the registrar, history REJECTED mapped to VALIDATED, history limited to the current status again, "Validated by me" limited to `REGISTRAR_VALIDATED` again, "Waiting for me" scoped to the registrar |
+| API, 36 checks | 36 PASS. Registrar 1 validates requests 1 and 2 and rejects 3; registrar 2 validates 4. Before and after moving 1 to `PROCESSED` and 2 to `RELEASED`: history All = 1, 2, 3; Validated = 1, 2; Rejected = 3; registrar 2 sees only 4; "Validated by me" = 1, 2; "Rejected by me" = 3; "Waiting for me" = 5; All = 1 to 5. Newest decision first (3, 2, 1). Search by control number and paging (`meta.total` 3, page 2 has 1 row) work. A Trainer-rejected request is in neither "Rejected by me" nor the history. Detail of a processed request opens. 401 without a token and 403 for Admin, Encoder and Trainer on the list and the history. `status=PROCESSED` gives 400. No password field in the response |
+| Browser, 9 checks | 9 PASS. History "All decisions" lists 1 ("Processed by encoder"), 2 ("Released") and 3 ("Rejected"), not registrar 2's request. "Validated by me", "Rejected by me" and the history search work and survive a reload (in the URL). TC-09: the processed request opens from the history with its timeline and no Validate or Reject buttons |
+| UAT (audit run, not a sign-off) | UAT-MP-62-1 PASS (request validated, `REGISTRAR_VALIDATED` / `CLEARED`, moves to the history). UAT-MP-62-2 PASS (Validate disabled with 2 of 3 checks; "Confirm rejection" disabled with "Enter a reason before confirming." when the reason is empty). UAT-MP-62-3 PASS (a request the Trainer has not validated is not waiting and has no decision section). Not written into `uat.md` on this branch, to avoid a conflict with `dev`'s copy, which already records the 2026-12-02 audit run |
+
+### Criteria affected by the fix
+
+| # | Before (2026-12-02) | Now (`a37e0b8`) |
+|---|---|---|
+| CR-4 | "Validated by me" lost a request after the Encoder step | PASS |
+| CR-21 | NOT MET | PASS |
+| TC-07 | PASS before the Encoder step only | PASS after it too |
+| TC-09 | PARTIAL | PASS |
+
+### New findings
+
+| ID | Finding | Severity | Suggested action |
+|---|---|---|---|
+| R-1 | The history now relies on `clearance_status` never changing after the Registrar decision. True today, but the Encoder step (MP-63) is not built yet. If it ever writes `clearance_status`, decided requests move between "Validated by me" and "Rejected by me" or drop out | Low | When MP-63 is built, keep `clearance_status` as the Registrar left it, and add a test there. The code comment on `registrarDecisionWhere` already states this rule |
+| R-2 | The history column "Decision status" shows the request's current status ("Processed by encoder", "Released"), not what this registrar decided. Under "All decisions" a request the registrar validated reads only "Released" | Low | Optional: show "Validated by me" or "Rejected by me" next to the current status |
+| R-3 | The notes added to `acceptance.md` and this report say "Fixed 2026-12-02"; the commit is dated 2026-12-10 | Low | Use the commit date, or say when the fix was written and when it was committed |
+| R-4 | No PR is open for this branch | — | Open a PR into `dev` |
+
+### Still open from the first audit
+
+F-2 (NUL character in the remark gives 500), F-3 (controller and query DTO tests; the history scoping gap in F-3 is now covered), F-5 to F-7 as listed below. Jira MP-62 status not re-checked in this re-check.
+
+### Test data and clean-up
+
+| What | Where | Cleaned up |
+|---|---|---|
+| 7 audit users, 1 program, 1 batch, 5 trainees, 8 requests | Throwaway PostgreSQL cluster in the session scratchpad (port 55462) | Servers stopped, cluster stopped and its data folder deleted |
+| Scripts and screenshots | Session scratchpad, outside the repo | Not in the repo |
+| Shared database | Not touched | — |
+
+---
+
+## First audit (2026-12-02, PR #162)
+
 | | |
 |---|---|
 | Date | 2026-12-02 |
@@ -146,7 +211,7 @@ No MP-62 decision is logged in `backlogs/registrar/decisions.md`. Open questions
 
 | ID | Finding | Severity | Suggested action |
 |---|---|---|---|
-| F-1 | `listRegistrarHistory` and the "Validated by me" and "Rejected by me" filters also filter on the current `pipeline_status`. Once the Encoder processes a request it leaves the registrar's history (CR-21, CR-4, TC-09) | High | Scope by `clearance.registrar_validated_by = userId` alone, or by the registrar's own history row. Take the decision from `clearance_status` or that row. Add a test. **Fixed 2026-12-02 on `fix/MP-62-registrar-history-scope` (from `dev` `337d775`): the lists read the registrar's own decision from the clearance row (`registrar_validated_by` with `clearance_status` CLEARED or NOT_CLEARED), not the current status. 6 new unit tests (5 fail on the old code); API on a throwaway database: CR-21 and CR-4 pass after the request is set to PROCESSED (58 of 62, was 56). Not merged yet** |
+| F-1 | `listRegistrarHistory` and the "Validated by me" and "Rejected by me" filters also filter on the current `pipeline_status`. Once the Encoder processes a request it leaves the registrar's history (CR-21, CR-4, TC-09) | High | Scope by `clearance.registrar_validated_by = userId` alone, or by the registrar's own history row. Take the decision from `clearance_status` or that row. Add a test. **Fixed 2026-12-02 on `fix/MP-62-registrar-history-scope` (from `dev` `337d775`): the lists read the registrar's own decision from the clearance row (`registrar_validated_by` with `clearance_status` CLEARED or NOT_CLEARED), not the current status. 6 new unit tests (5 fail on the old code); API on a throwaway database: CR-21 and CR-4 pass after the request is set to PROCESSED (58 of 62, was 56). Not merged yet. Re-checked 2026-12-10 on `a37e0b8`: confirmed fixed (see the re-check at the top)** |
 | F-2 | A NUL character in `remarks` reaches PostgreSQL and returns 500 | Medium | Refuse control characters in the DTO (400). Add a test |
 | F-3 | 4 of 12 breaks missed. The controller and the query DTO have no tests | Medium | Add tests for the 404, the "Waiting for me" status, history scoping, the detail payments, the controller (route, role, user passed on) and the query DTO |
 | F-4 | Conflicts with MP-61 in `clearance.service.ts` | Medium | Agree the merge order. The second PR rebases and resolves |
