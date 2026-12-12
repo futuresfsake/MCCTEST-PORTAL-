@@ -4,7 +4,7 @@
 |---|---|
 | **Tickets** | MP-68 |
 | **Written** | 2026-11-27, from the acceptance criteria and test cases |
-| **Result** | 3 scenarios, **NOT RUN** |
+| **Result** | 3 scenarios, **NOT RUN**. Audit run 2026-12-06 (commit `c25c3d2`): no browser was driven, so none was run. Accepted by: nobody yet |
 
 Run these on a test environment with test accounts. Do not create test data on the shared database. Mark each **PASS**, **FAIL** or **BLOCKED** and sign with name and date.
 
