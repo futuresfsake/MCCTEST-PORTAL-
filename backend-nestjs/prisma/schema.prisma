@@ -106,6 +106,20 @@ model batch_schedule_history {
   @@index([batch_id, changed_at(sort: Desc), id(sort: Desc)], map: "idx_batch_schedule_history_batch")
 }
 
+model data_import_history {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  imported_by    String   @db.Uuid
+  imported_at    DateTime @default(now()) @db.Timestamptz(6)
+  file_name      String   @db.VarChar(255)
+  program_name   String   @db.VarChar(50)
+  total_rows     Int
+  inserted_count Int
+  rejected_count Int
+  users          users    @relation(fields: [imported_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([imported_at(sort: Desc), id(sort: Desc)], map: "idx_data_import_history_imported_at")
+}
+
 model batch_seq {
   program_id    String   @db.Uuid
   year          Int      @db.SmallInt
@@ -756,6 +770,7 @@ model users {
   batch                               batch[]
   batches_start_confirmed             batch[]                         @relation("batch_start_date_confirmed_by")
   batch_schedule_history              batch_schedule_history[]
+  data_import_history                 data_import_history[]
   clearance                           clearance[]
   clearance_trainer_validations       clearance[]                     @relation("clearance_trainer_validated_by")
   clearance_registrar_validations     clearance[]                     @relation("clearance_registrar_validated_by")

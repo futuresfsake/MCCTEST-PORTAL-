@@ -10,24 +10,24 @@ Route `/admin/import-data`, `ADMIN` only. Criteria copied from Jira on 2026-11-2
 
 ## MP-44: Legacy Data Import — Excel Student Records Ingestion
 
-Jira status on 2026-12-02: **In Progress** (Sprint 5). 12 criteria.
+Jira status on 2026-12-10: **In Review** (Sprint 5, ended). 12 criteria. **Built, PR #168 open, not merged**. Audited 2026-12-10 on `c2fdcab` ([audit-dod.md](audit-dod.md)): 11 PASS, 1 PARTIAL (DI-1, .xls); test cases 14 of 14 PASS; findings F-1 to F-9 (no unit tests, row level security off, footer rule can drop rows, beneficiary names split wrongly). The PM applies the migration to Supabase.
 
 ### Acceptance Criteria
 
 | # | Criteria | Status | Notes |
 |---|---|---|---|
-| DI-1 | Admin can upload an Excel file (`.xlsx` / `.xls`) from the import page. | NOT VERIFIED | TC-01, TC-02, TC-13. Files 1 and 6 |
-| DI-2 | The system parses the file and maps columns to the expected database fields. | NOT VERIFIED | TC-01, TC-09, TC-13, TC-14. Files 1, 5 and 6 |
-| DI-3 | Data is cleaned: whitespace trimmed, dates standardized, casing normalized. | NOT VERIFIED | TC-03. File 2 |
-| DI-4 | Each row is validated against database constraints before insertion. | NOT VERIFIED | TC-04. File 3 |
-| DI-5 | A preview screen shows valid rows (ready to import) and flagged rows (errors/warnings) with clear reasons. | NOT VERIFIED | TC-01, TC-03, TC-04. Files 1 to 3 |
-| DI-6 | On confirmation, valid rows are inserted in a single transaction — if the transaction fails, nothing is inserted. | NOT VERIFIED | TC-05, TC-13. Files 1 and 6 |
-| DI-7 | Rejected/flagged rows can be downloaded as an annotated Excel file showing why each was rejected. | NOT VERIFIED | TC-06. File 3 |
-| DI-8 | Duplicate detection: students already in the system are flagged, not duplicated. | NOT VERIFIED | TC-07. File 4, after File 1 is imported |
-| DI-9 | Enrollment status is inferred from existing system records, not from a column in the Excel file. | NOT VERIFIED | TC-08. Files 1 and 4 |
-| DI-10 | Only Admin role can access the import page and endpoints; other roles get 403. | NOT VERIFIED | TC-10. No file needed |
-| DI-11 | Large files (1,000+ rows) are handled without timeout — use streaming or chunked processing if needed. | NOT VERIFIED | TC-11. **No test file yet**: the five files have 100 rows each |
-| DI-12 | Import history is logged: who imported, when, how many records inserted, how many rejected. | NOT VERIFIED | TC-12. Files 1 and 4 |
+| DI-1 | Admin can upload an Excel file (`.xlsx` / `.xls`) from the import page. | PARTIAL | TC-01, TC-02, TC-13. Files 1 and 6. .xlsx passes. An .xls file is refused with a message to save it as .xlsx: the project's Excel library (ExcelJS) cannot read .xls, and adding one that can needs the team's OK |
+| DI-2 | The system parses the file and maps columns to the expected database fields. | PASS | TC-01, TC-09, TC-13, TC-14. Files 1, 5 and 6. Every row of Files 1, 5 and 6 matched the expected CSV. Title, trainer block, merged batch cells, two header rows, footer and the second sheet handled |
+| DI-3 | Data is cleaned: whitespace trimmed, dates standardized, casing normalized. | PASS | TC-03. File 2. Every row of File 2 matched |
+| DI-4 | Each row is validated against database constraints before insertion. | PASS | TC-04. File 3. 22 rejected and 11 warnings in File 3, the same rows as the expected CSV |
+| DI-5 | A preview screen shows valid rows (ready to import) and flagged rows (errors/warnings) with clear reasons. | PASS | TC-01, TC-03, TC-04. Files 1 to 3. Checked in the browser with File 3 |
+| DI-6 | On confirmation, valid rows are inserted in a single transaction — if the transaction fails, nothing is inserted. | PASS | TC-05, TC-13. Files 1 and 6. A failure forced on the last insert left no user, trainee or history row |
+| DI-7 | Rejected/flagged rows can be downloaded as an annotated Excel file showing why each was rejected. | PASS | TC-06. File 3. 22 rows with the reason. The `=HYPERLINK` and `+1+2` names are text cells; the sheet has no formula |
+| DI-8 | Duplicate detection: students already in the system are flagged, not duplicated. | PASS | TC-07. File 4, after File 1 is imported. 15 already in the system, 3 repeated in the file, +82 trainees, nobody twice |
+| DI-9 | Enrollment status is inferred from existing system records, not from a column in the Excel file. | PASS | TC-08. Files 1 and 4. The preview shows the status from the trainee's latest enrollment in the system. REMARKS creates or changes nothing |
+| DI-10 | Only Admin role can access the import page and endpoints; other roles get 403. | PASS | TC-10. No file needed. Registrar, Encoder, Trainer and Trainee get 403 on every endpoint; the page sends the Registrar to /403 |
+| DI-11 | Large files (1,000+ rows) are handled without timeout — use streaming or chunked processing if needed. | PASS | TC-11. **No test file yet**: the five files have 100 rows each. A generated file of 1,200 rows: preview about 0.6 s, import about 4 s |
+| DI-12 | Import history is logged: who imported, when, how many records inserted, how many rejected. | PASS | TC-12. Files 1 and 4. File 1: 92 inserted, 8 not imported. File 4: 82 and 18. The history cannot be changed or deleted |
 
 ---
 
@@ -62,9 +62,38 @@ The importer is not built yet. The expected outcomes assume these rules:
 10. The Trainer's Profile block and SESSION are not imported, so errors in them do not affect trainee rows.
 11. If the program in the batch title (for example `BATCH 71 AUTOCAD`) is not in the system, the whole file is refused before the preview.
 
+### How It Was Checked
+
+On a throwaway Postgres 17 outside the repository, then shut down. Nothing was run on Supabase.
+
+- All 23 migrations applied to an empty database. The schema on `dev` plus only `20261206_data_import_history` shows no drift.
+- 116 API checks against the built backend, all passed: every role, wrong files (.csv, .pdf, renamed .csv, .xls, empty, over 10 MB), the unknown program, every row of the six test files against `expected/`, the download, the imports, duplicates, the status from the system, a forced failure, two imports of the same file at the same moment (one wins, the other imports nothing), history and paging, and 1,200 rows.
+- 20 checks on the real page in headless Edge as Admin and Registrar.
+- The 317 existing unit tests pass.
+
+### Decisions Made While Building
+
+| # | Decision | Why |
+|---|----------|-----|
+| 1 | Rules 1 to 11 above are applied as written | No other answer from the product owner yet |
+| 2 | Imported trainees are stored as history: a user row (`first3.lastname_mcctest`, default password) with `is_active = false`, so they cannot log in. The Registrar finds them with the existing trainee search when enrolling | Team lead's call. The trainee's name is stored on the user row, so the row is still needed. **Open for the PM:** re-enrolling an existing trainee does not switch the account on or show a password, so a re-enrolled imported trainee cannot log in yet. That fix is in enrollment, outside MP-44 (same gap as to-be-discussed item 9 if withdrawn accounts are switched off) |
+| 3 | No batch or enrollment is created. The training dates, schedule and hours are checked and shown, not saved | DI-9: the status comes from the system's records |
+| 4 | A name that matches a trainee in the system with a different date of birth is a warning | Rule 6, and File 4 rows 24 to 26 |
+| 5 | Confirm reads and checks the file again, then inserts under a lock, one import at a time | The database may change between preview and confirm |
+| 6 | The history keeps the file name and program, and cannot be changed, like the other histories | DI-12 and TC-12 |
+
+### Notes on the Test Files
+
+- File 4: rows copied from File 1 kept their own Age, so the rows already in the system and row 89 also get an "Age does not match" warning. The import counts are not affected.
+- File 4 rows 27 (Fernandez Queenie), 33 (Monteclaro Nestor) and 74 (Tan Princess) share a name with a File 1 trainee and get the same-name warning.
+- File 5: PWD written as Y / N is shown as cleaned.
+- `test_xlsxfiles/` is linked above but is not in the repository.
+
 ---
 
 ## Test Cases
+
+**Totals (audit 2026-12-10, `c2fdcab`): 14 PASS, 1 FAIL (TC-15, added by the audit).**
 
 ### TC-01: Upload the template as is (File 1)
 - **AC:** DI-1, DI-2, DI-5
@@ -75,6 +104,7 @@ The importer is not built yet. The expected outcomes assume these rules:
   2. Check the preview counts and the 8 flagged rows against `expected/MP44_01_..._expected.csv`
   3. Open a valid row and check its training dates, schedule and hours
 - **Expected:** 92 rows ready (3 cleaned: phone number restored to `09...`, blank Age computed from DOB, District trimmed and recased), 8 rejected, each naming the missing field. The blank row at Excel row 59 is skipped. Every row gets the batch dates, schedule and hours from the merged cells. The trainer block, totals, signatories and legend are not read as trainees
+- **Result (2026-12-10, `c2fdcab`, audit script on a throwaway database):** PASS. 92 ready (89 valid, 3 cleaned), 8 rejected, row 59 skipped; every ready row has the batch dates, schedule and hours
 
 ### TC-02: Reject a file that is not Excel
 - **AC:** DI-1
@@ -85,6 +115,7 @@ The importer is not built yet. The expected outcomes assume these rules:
   2. Upload any `.pdf`
   3. Upload an empty `.xlsx`
 - **Expected:** Each upload is refused with a clear message. Nothing reaches the preview
+- **Result (2026-12-10, `c2fdcab`, audit script on a throwaway database):** PASS. CSV, PDF, renamed CSV, zero-byte file, corrupt zip, empty workbook and a file over 10 MB refused with a message
 
 ### TC-03: Cleaning (File 2)
 - **AC:** DI-3, DI-5
@@ -95,6 +126,7 @@ The importer is not built yet. The expected outcomes assume these rules:
   2. Check rows 9 to 82 in the preview against the expected CSV
   3. Check the 6 rejected rows (Excel rows 89, 92, 95, 99, 103, 106)
 - **Expected:** 94 rows ready. Names are trimmed with consistent casing, dates use one format, gender, civil status, education and employment map to their allowed values, phones are `09XXXXXXXXX`, a blank PWD means No. The 6 rejected rows say which value could not be read
+- **Result (2026-12-10, `c2fdcab`, audit script on a throwaway database):** PASS. Every row matches the expected CSV
 
 ### TC-04: Database constraint checks (File 3)
 - **AC:** DI-4, DI-5
@@ -104,6 +136,7 @@ The importer is not built yet. The expected outcomes assume these rules:
   1. Upload `MP44_03_batch73_bpp_validation_errors.xlsx`
   2. Compare each flagged row with the expected CSV
 - **Expected:** 22 rejected (invalid allowed values, text too long, future DOB, `#VALUE!` cell, finish before start, bad hours, missing required fields including District, name with digits or starting with `=` / `+`). 11 warnings that can still be imported (age mismatch, `#REF!` age, under 15, hours over the program total, unknown REMARKS, blank middle name, and 5 rows with bad beneficiary data, which are imported without a beneficiary). Blank Citizenship becomes FILIPINO. Row 108 has junk Client Type and Religion and is still valid. The bad trainer date, the `N/A` trainer contact and SESSION `NIGTH` cause no errors
+- **Result (2026-12-10, `c2fdcab`, audit script on a throwaway database):** PASS. Every row matches: 22 rejected, 11 warnings
 
 ### TC-05: Insert in one transaction (File 1)
 - **AC:** DI-6
@@ -114,6 +147,7 @@ The importer is not built yet. The expected outcomes assume these rules:
   2. Check the trainee count
   3. On a fresh test database, upload File 1, make the insert fail partway (for example stop the database or add a conflicting row from a test script after the preview) and confirm
 - **Expected:** Step 2: count goes up by exactly 92. Step 3: an error is shown and the count does not change at all
+- **Result (2026-12-10, `c2fdcab`, audit script on a throwaway database):** PASS. +92 exactly. A failure forced on the beneficiary insert gave 500 and saved no user, trainee or history row
 
 ### TC-06: Download rejected rows (File 3)
 - **AC:** DI-7
@@ -124,6 +158,7 @@ The importer is not built yet. The expected outcomes assume these rules:
   2. Open the file in Excel
   3. Look at Excel rows 47 and 50 from the upload
 - **Expected:** 22 rows, the original columns plus a reason for each. The `=HYPERLINK(...)` and `+1+2` names show as plain text. Excel does not run them as formulas
+- **Result (2026-12-10, `c2fdcab`, audit script on a throwaway database):** PASS. 22 rows with a reason, no formula cell; the `=` and `+` names are text (API and browser)
 
 ### TC-07: Duplicate detection (File 4)
 - **AC:** DI-8
@@ -134,6 +169,7 @@ The importer is not built yet. The expected outcomes assume these rules:
   2. Check rows 9 to 23, 24 to 26, the 3 in-file pairs, row 80 and rows 89 to 90 against the expected CSV
   3. Confirm and check the trainee count
 - **Expected:** Rows 9 to 23 are already in the system (15, including 5 that only match after cleaning). Rows 30, 50 and 70 are in-file duplicates. Rows 24 to 26 are warnings: same name, different DOB. Row 80 shares a phone number with row 79 (sibling) but is valid. Rows 89 and 90 were rejected in File 1, so they are imported as new. The count goes up by 82, and no trainee appears twice
+- **Result (2026-12-10, `c2fdcab`, audit script on a throwaway database):** PASS. 15 in the system, 3 repeated, +82, nobody twice. The preview shows 7 warnings, not 3 (rows 27, 33, 74 same name, 89 age): the expected CSV is out of date (audit F-5)
 
 ### TC-08: Enrollment status does not come from the sheet
 - **AC:** DI-9
@@ -143,6 +179,7 @@ The importer is not built yet. The expected outcomes assume these rules:
   1. Find a File 1 trainee whose REMARKS is DROPPED and check their status
   2. Check the status of the 15 existing trainees from File 4
 - **Expected:** Status comes from the trainee's records in the system. REMARKS in the sheet does not set or change it
+- **Result (2026-12-10, `c2fdcab`, audit script on a throwaway database):** PASS. With a DROPPED enrollment added in the test database, every existing row shows "Dropped in AUDIT BATCH 71 (AUTOCAD)". No enrollment created
 
 ### TC-09: Different column layout (File 5)
 - **AC:** DI-2
@@ -152,6 +189,7 @@ The importer is not built yet. The expected outcomes assume these rules:
   1. Upload `MP44_05_batch75_eim_layout_variants.xlsx`
   2. Check the column mapping and the preview
 - **Expected:** `Surname`, `Given Name`, `Sex`, `Birthdate`, `Mobile No.`, `Brgy.` and the other renamed headers map to the right fields. `Facebook Account` and `Notes` are listed as unmapped and ignored. The 2 blank rows and the `TRANSFERRED FROM BATCH 70` row are skipped, and so is the totals row. The `Notes` sheet is not read. Result: 97 ready, 3 rejected (Feb 30 DOB, missing phone, `Grade 4` education)
+- **Result (2026-12-10, `c2fdcab`, audit script on a throwaway database):** PASS. 97 ready, 3 rejected, 3 skipped, extra columns listed. All 97 are shown as Cleaned (PWD Y/N), the expected CSV says Valid (audit F-5)
 
 ### TC-10: Only admin can import
 - **AC:** DI-10
@@ -161,6 +199,7 @@ The importer is not built yet. The expected outcomes assume these rules:
   1. Open `/admin/import-data` with each account
   2. Call the upload and confirm endpoints directly with each account's token
 - **Expected:** The page is blocked and every endpoint returns 403
+- **Result (2026-12-10, `c2fdcab`, audit script on a throwaway database):** PASS. 4 endpoints: no token 401, Registrar, Encoder, Trainer and Trainee 403. Registrar in the browser goes to /403
 
 ### TC-11: 1,000+ rows
 - **AC:** DI-11
@@ -169,6 +208,7 @@ The importer is not built yet. The expected outcomes assume these rules:
 - **Steps:**
   1. Upload it and confirm
 - **Expected:** No timeout. Preview and insert finish
+- **Result (2026-12-10, `c2fdcab`, audit script on a throwaway database):** PASS. 1,200 rows: preview 0.1 s, import 1.3 s (local database)
 
 ### TC-12: Import history
 - **AC:** DI-12
@@ -177,6 +217,7 @@ The importer is not built yet. The expected outcomes assume these rules:
 - **Steps:**
   1. Open the import history
 - **Expected:** Two entries showing the admin, date and time, file name, inserted count and rejected count: File 1 with 92 inserted and 8 rejected, File 4 with 82 inserted and 18 flagged
+- **Result (2026-12-10, `c2fdcab`, audit script on a throwaway database):** PASS. 92 / 8 and 82 / 18 with admin, time and file. UPDATE, DELETE and TRUNCATE refused
 
 ### TC-13: Every field valid (File 6)
 - **AC:** DI-1, DI-2, DI-5, DI-6
@@ -187,6 +228,7 @@ The importer is not built yet. The expected outcomes assume these rules:
   2. Check the preview
   3. Confirm, then open 3 imported trainees and compare every field with the sheet
 - **Expected:** 100 ready, 0 flagged, no warnings. The count goes up by exactly 100. Each saved trainee matches the sheet: name, contact, all 5 address parts, gender, place and date of birth, citizenship, mother and father, civil status, PWD, education, employment status and the beneficiary
+- **Result (2026-12-10, `c2fdcab`, audit script on a throwaway database):** PASS on a fresh database: 100 ready, no warnings, +100, 3 trainees match the sheet field by field. After File 1, 2 rows get a same-name warning (audit F-5)
 
 ### TC-14: Program in the title is not in the system
 - **AC:** DI-2, DI-4
@@ -195,3 +237,14 @@ The importer is not built yet. The expected outcomes assume these rules:
 - **Steps:**
   1. Upload the edited copy
 - **Expected:** The whole file is refused with a message naming the unknown program. No preview and nothing inserted
+- **Result (2026-12-10, `c2fdcab`, audit script on a throwaway database):** PASS. Refused with "WELDING NC II" named; nothing inserted
+
+### TC-15: Beneficiary name split (File 8)
+- **AC:** DI-2, DI-3
+- **Priority:** High
+- **Precondition:** Shared precondition. `MP44_08_batch78_autocad_beneficiary_names.xlsx` and `expected/MP44_08_beneficiary_name_split.csv` (added 2026-12-10)
+- **Steps:**
+  1. Upload File 8 and confirm
+  2. Compare each saved beneficiary's first, middle and last name with `correct_*` in the split CSV
+- **Expected:** 20 imported. Every beneficiary split as `correct_*`: surname prefixes (Dela, Delos, Del, De la, San, Sta., Sto.) and suffixes (Jr., III) stay with the last name, "LN, FN" is read in that order. Rows 22 (full middle name) and 26 (one word) get a warning naming the split. Added by the DoD audit, 2026-12-10
+- **Result (2026-12-10, `c2fdcab`, built `parseSheet` and `checkRow`, no database):** FAIL. Rows 13 to 28 (16 of 20) split wrongly, for example "Ana Dela Cruz" as first "Ana Dela", last "Cruz"; no warning on any row (audit F-9)
