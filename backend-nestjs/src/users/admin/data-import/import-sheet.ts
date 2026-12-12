@@ -269,6 +269,26 @@ const MAX_SHEET_ROWS = 10_000;
 const HEADER_SEARCH_ROWS = 40;
 const FOOTER =
   /^(total\b|total\s*#|prepared by|approved by|noted by|legend\b|-*\s*end of batch)/i;
+const FOOTER_FIELDS: FieldKey[] = ['nos', 'last', 'first', 'middle'];
+
+/**
+ * A footer row has a footer word in the No. or name columns or in a column
+ * that is not imported, and no birth date or contact number. A street called
+ * "Total Village" is data, not the end of the table.
+ */
+function isFooter(
+  cells: CellValue[],
+  dataCols: Set<number>,
+  values: Partial<Record<FieldKey, CellValue>>,
+): boolean {
+  const hasWord = cells.some(
+    (v, i) =>
+      !dataCols.has(i) && typeof v === 'string' && FOOTER.test(v.trim()),
+  );
+  return (
+    hasWord && isBlank(values.dob ?? null) && isBlank(values.contact ?? null)
+  );
+}
 const TITLE = /\bBATCH\s*(?:NO\.?\s*)?\d+\s*[-:–]?\s*(.+)$/i;
 
 /** Plain text of a cell, for headers, titles and the rejected-rows file. */
@@ -481,12 +501,17 @@ export async function parseSheet(buffer: Buffer): Promise<ParsedSheet> {
   const skippedRows: number[] = [];
   let pendingSkips: number[] = [];
   const mapped = columns.filter((column) => column.field);
+  // Columns where a footer word is ordinary data (street, barangay, ...).
+  const dataCols = new Set(
+    mapped
+      .filter((c) => !FOOTER_FIELDS.includes(c.field!))
+      .map((c) => c.col - 1),
+  );
   for (let r = headerIndex + (twoHeaderRows ? 2 : 1); r < grid.length; r += 1) {
     const cells = grid[r];
-    if (cells.some((v) => typeof v === 'string' && FOOTER.test(v.trim())))
-      break;
     const values: Partial<Record<FieldKey, CellValue>> = {};
     for (const column of mapped) values[column.field!] = cells[column.col - 1];
+    if (isFooter(cells, dataCols, values)) break;
     const filled = PERSON_FIELDS.filter(
       (f) => f in values && !isBlank(values[f]!),
     );

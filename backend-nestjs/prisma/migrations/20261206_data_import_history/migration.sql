@@ -23,6 +23,10 @@ ADD CONSTRAINT "data_import_history_imported_by_fkey"
 FOREIGN KEY ("imported_by") REFERENCES "users"("id")
 ON DELETE NO ACTION ON UPDATE NO ACTION;
 
+-- Like every other table: the backend connects as the table owner, the
+-- Supabase API roles get nothing.
+ALTER TABLE "data_import_history" ENABLE ROW LEVEL SECURITY;
+
 -- Newest first.
 CREATE INDEX "idx_data_import_history_imported_at"
 ON "data_import_history" ("imported_at" DESC, "id" DESC);

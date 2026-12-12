@@ -199,3 +199,20 @@ Logged in `backlogs/admin/decisions.md`. None of them has been confirmed by the 
 3. PM applies `20261205_clearance_history_kept` then `20261206_data_import_history` on Supabase.
 4. A person runs `uat.md` and signs it.
 5. Move Jira MP-44 to Done after the merge; it is still in Sprint 5, which has ended.
+
+## 11. Follow-up (2026-12-13)
+
+Fixes for the findings in section 8, made after this audit on the same branch. Not a re-audit: the API and browser runs above were not repeated.
+
+| ID | Status | What changed |
+|----|--------|--------------|
+| F-1 | FIXED | `import-row.spec.ts` and `data-import.spec.ts`: 60 tests for the row checks, the beneficiary split, header mapping, blank and footer rows, duplicates and status from the system, confirm (switched-off accounts, history counts, username length), the file check and Admin-only access. Break-it check: undoing each fix below makes at least one test fail |
+| F-2 | FIXED | `ALTER TABLE "data_import_history" ENABLE ROW LEVEL SECURITY;` added to `20261206_data_import_history`, which is still not on Supabase |
+| F-3 | FIXED | A footer word ends the table only when it is in the No. or name columns or in a column that is not imported, and the row has no birth date and no contact number. "Total Village" as a street, "Legend Homes" as a barangay and a trainee surnamed "Legend" are read as trainees |
+| F-4 | FIXED | The last name part of the username is cut to 84 characters, so the username with a number still fits in 100 |
+| F-9 | FIXED, TC-15 to re-run | Surname prefixes (De, Del, Dela, De la, De los, Delos, San, Sta., Sto., ...) and Jr., Sr., II, III, IV stay with the last name; "LN, FN" is read last name first; the casing of each part is fixed ("Maria de luna" -> last name "De Luna"); a one-word name, two given names with no initial, or more than one word after the prefix ("Rosa de Luna Reyes", where "de Luna" may be the middle name) is imported with the warning "Beneficiary read as first '...', last '...'; check the name". File 8 is not in the shared test folder, so it was checked with unit tests built from the examples in F-9 |
+| F-5 | OPEN | The test files and expected CSVs live outside the repository; not changed |
+| F-6 | DONE | No unrelated files in the PR |
+| F-7, F-8 | OPEN | Wait for D-5; F-8 optional |
+
+The six test files give the same result for every row as before the fixes, and none of their 459 beneficiaries is split differently. Backend lint, type-check, build and all 377 unit tests pass. Trainee last names with spaces ("de la cruz", "DE LUNA") keep their spaces and get their casing fixed; they are never split.

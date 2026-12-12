@@ -43,6 +43,8 @@ export interface UploadedSheet {
 /** Same key for one import at a time (pg_advisory_xact_lock). */
 const IMPORT_LOCK_KEY = 4_404_044;
 const CHUNK = 500;
+/** 3 + "." + 84 + "_mcctest" = 96, so a number up to 9999 still fits in 100. */
+const USERNAME_LAST_MAX = 84;
 
 function chunks<T>(items: T[], size = CHUNK): T[][] {
   const out: T[][] = [];
@@ -455,7 +457,11 @@ export class DataImportService {
   private async usernames(db: Db, rows: ImportRow[]): Promise<string[]> {
     const bases = rows.map((row) => {
       const first = toUsernamePart(row.trainee!.firstName).slice(0, 3) || 'trn';
-      const last = toUsernamePart(row.trainee!.lastName) || 'trainee';
+      // users.system_id is 100 characters: leave room for "abc.", "_mcctest"
+      // and a number.
+      const last =
+        toUsernamePart(row.trainee!.lastName).slice(0, USERNAME_LAST_MAX) ||
+        'trainee';
       return `${first}.${last}_mcctest`;
     });
     const taken = new Set<string>();

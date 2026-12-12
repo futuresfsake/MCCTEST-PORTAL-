@@ -355,25 +355,110 @@ const EMPLOYMENT_TEXT: Record<Employment, string> = {
   NA: 'NA',
 };
 
-/** "John Paul D. Catubig" -> first "John Paul", middle "D.", last "Catubig". */
-function splitName(full: string) {
-  const parts = full.split(' ');
-  if (parts.length === 1)
-    return { firstName: parts[0], middleName: '', lastName: '' };
-  const initial = parts.findIndex(
-    (p, i) => i > 0 && i < parts.length - 1 && /^\p{L}\.?$/u.test(p),
-  );
-  if (initial > 0) {
+/** Words that start a Filipino surname: "Dela Cruz", "De los Santos", "Sta. Maria". */
+const SURNAME_PREFIXES = new Set([
+  'de',
+  'del',
+  'dela',
+  'delos',
+  'delas',
+  'di',
+  'san',
+  'santa',
+  'santo',
+  'sta',
+  'sto',
+]);
+/** "De la Cruz", "De los Reyes": the second word of a two-word prefix. */
+const PREFIX_SECOND_WORD = new Set(['la', 'los', 'las']);
+const NAME_SUFFIX = /^(jr|sr|i{2,3}|iv|v)\.?$/i;
+const INITIAL = /^\p{L}\.?$/u;
+
+export interface SplitName {
+  firstName: string;
+  middleName: string;
+  lastName: string;
+  /** True when the split is a guess the Admin should check. */
+  unsure: boolean;
+}
+
+const bare = (word: string) => word.toLowerCase().replace(/\.$/, '');
+
+/** First name and middle initial from the words before the last name. */
+function givenNames(words: string[]) {
+  const last = words[words.length - 1];
+  if (words.length > 1 && INITIAL.test(last)) {
+    return { firstName: words.slice(0, -1).join(' '), middleName: last };
+  }
+  return { firstName: words.join(' '), middleName: '' };
+}
+
+/**
+ * Splits a beneficiary's full name, written in one cell.
+ * "John Paul D. Catubig" -> "John Paul" / "D." / "Catubig";
+ * "Ana Dela Cruz" -> "Ana" / "" / "Dela Cruz"; "Pedro Santos Jr." keeps
+ * "Jr." with the last name; "Cruz, Ana B." is read last name first.
+ */
+export function splitName(full: string): SplitName {
+  const comma = full.indexOf(',');
+  if (comma > 0) {
+    const lastName = full.slice(0, comma).trim();
+    const rest = full.slice(comma + 1).trim();
+    // "Santos, Jr., Pedro" or "Santos, Pedro": the given names come last.
+    const restWords = rest.split(/[\s,]+/).filter(Boolean);
+    const suffixes = restWords.filter((w) => NAME_SUFFIX.test(w));
+    const given = restWords.filter((w) => !NAME_SUFFIX.test(w));
+    if (given.length) {
+      return {
+        ...givenNames(given),
+        lastName: [lastName, ...suffixes].join(' '),
+        unsure: false,
+      };
+    }
+  }
+
+  const words = full.replace(/,/g, ' ').split(/\s+/).filter(Boolean);
+  const suffixes: string[] = [];
+  while (words.length > 2 && NAME_SUFFIX.test(words[words.length - 1])) {
+    suffixes.unshift(words.pop()!);
+  }
+  if (words.length === 1) {
     return {
-      firstName: parts.slice(0, initial).join(' '),
-      middleName: parts[initial],
-      lastName: parts.slice(initial + 1).join(' '),
+      firstName: words[0],
+      middleName: '',
+      lastName: suffixes.join(' '),
+      unsure: true,
     };
   }
+
+  // The last name starts at the first surname prefix after the first word,
+  // or after a middle initial, or else it is the last word.
+  let start = words.findIndex(
+    (w, i) => i > 0 && i < words.length - 1 && SURNAME_PREFIXES.has(bare(w)),
+  );
+  if (start < 0) {
+    const initial = words.findIndex(
+      (w, i) => i > 0 && i < words.length - 1 && INITIAL.test(w),
+    );
+    start = initial > 0 ? initial + 1 : words.length - 1;
+  }
+  const { firstName, middleName } = givenNames(words.slice(0, start));
+  // "Ma." (Maria) is part of the first name, not a second given name.
+  const givenCount = start - (bare(words[0]) === 'ma' ? 1 : 0);
+  const prefixed = SURNAME_PREFIXES.has(bare(words[start]));
+  let afterPrefix = start + 1;
+  if (prefixed && PREFIX_SECOND_WORD.has(bare(words[afterPrefix] ?? ''))) {
+    afterPrefix += 1;
+  }
   return {
-    firstName: parts.slice(0, -1).join(' '),
-    middleName: '',
-    lastName: parts[parts.length - 1],
+    firstName,
+    middleName,
+    lastName: [...words.slice(start), ...suffixes].join(' '),
+    unsure: prefixed
+      ? // "Rosa de Luna Reyes": "de Luna" may be the middle name.
+        words.length - afterPrefix > 1
+      : // "Juan Bautista Reyes": "Bautista" may be the middle name.
+        !middleName && givenCount >= 2,
   };
 }
 
@@ -750,7 +835,14 @@ export function checkRow(row: SheetRow, context: RowContext): CheckedRow {
           `${FIELD_LABELS.ben_contact} is not a phone number; ${without}`,
         );
     }
-    const parts = fullName ? splitName(fullName) : null;
+    // Casing per part too: "Maria de luna" -> last name "De Luna".
+    const split = fullName ? splitName(fullName) : null;
+    const parts = split && {
+      ...split,
+      firstName: fixCasing(split.firstName),
+      middleName: fixCasing(split.middleName),
+      lastName: fixCasing(split.lastName),
+    };
     if (
       parts &&
       (parts.firstName.length > 50 ||
@@ -763,8 +855,16 @@ export function checkRow(row: SheetRow, context: RowContext): CheckedRow {
       );
     }
     if (issues.length === before && parts) {
+      if (parts.unsure) {
+        warn(
+          'ben',
+          `${FIELD_LABELS.ben} read as first '${parts.firstName}', last '${parts.lastName}'; check the name`,
+        );
+      }
       beneficiary = {
-        ...parts,
+        firstName: parts.firstName,
+        middleName: parts.middleName,
+        lastName: parts.lastName,
         relationship,
         contactNumber: benPhone,
         address,

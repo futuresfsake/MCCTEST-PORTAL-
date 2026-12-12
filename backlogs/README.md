@@ -31,7 +31,7 @@ backlogs/
     trainee-edit/acceptance.md                   — MP-42: Admin Edit Trainee, batch and program changes with history (BUILT, not merged)
     trainee-edit/audit-dod.md                    — MP-42 Definition of Done audit (2026-11-09, re-checked 2026-11-10): 21 PASS, 1 PARTIAL, one 500 bug (F-15), unit tests open. Merged into dev
     data-import/acceptance.md                    — MP-44: Legacy Data Import from Excel (BUILT, PR #168 open; audited 2026-12-10 on `c2fdcab`: 11 PASS, 1 PARTIAL; test cases 14 PASS, 1 FAIL (TC-15); UAT 10 PASS, 1 PARTIAL, audit run, not accepted). 12 criteria, 15 test cases
-    data-import/audit-dod.md                     — MP-44 Definition of Done audit (2026-12-10): not ready to merge; F-1 no unit tests, F-2 row level security off, F-3 footer rule can drop rows, F-9 beneficiary names split wrongly. Decisions: admin/decisions.md
+    data-import/audit-dod.md                     — MP-44 Definition of Done audit (2026-12-10): not ready to merge; F-1 no unit tests, F-2 row level security off, F-3 footer rule can drop rows, F-9 beneficiary names split wrongly. F-1 to F-4 and F-9 fixed 2026-12-13 (TC-15 to re-run). Decisions: admin/decisions.md
     payments/acceptance.md                       — MP-25: Payments Module (30/30 PASS)
     inventory/acceptance.md                      — MP-35: Uniform Inventory (shared Admin and Registrar, ON DEV AND STAGING, not on main)
     notifications/acceptance.md                  — MP-54: Notification Bell, Admin Events (NOT STARTED)

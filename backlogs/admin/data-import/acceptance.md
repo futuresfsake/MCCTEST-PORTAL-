@@ -10,7 +10,7 @@ Route `/admin/import-data`, `ADMIN` only. Criteria copied from Jira on 2026-11-2
 
 ## MP-44: Legacy Data Import — Excel Student Records Ingestion
 
-Jira status on 2026-12-10: **In Review** (Sprint 5, ended). 12 criteria. **Built, PR #168 open, not merged**. Audited 2026-12-10 on `c2fdcab` ([audit-dod.md](audit-dod.md)): 11 PASS, 1 PARTIAL (DI-1, .xls); test cases 14 of 14 PASS; findings F-1 to F-9 (no unit tests, row level security off, footer rule can drop rows, beneficiary names split wrongly). The PM applies the migration to Supabase.
+Jira status on 2026-12-10: **In Review** (Sprint 5, ended). 12 criteria. **Built, PR #168 open, not merged**. Audited 2026-12-10 on `c2fdcab` ([audit-dod.md](audit-dod.md)): 11 PASS, 1 PARTIAL (DI-1, .xls); test cases 14 of 14 PASS; findings F-1 to F-9 (no unit tests, row level security off, footer rule can drop rows, beneficiary names split wrongly). **F-1, F-2, F-3, F-4 and F-9 fixed on 2026-12-13** (see the follow-up in [audit-dod.md](audit-dod.md)); TC-15 still to re-run with File 8. The PM applies the migration to Supabase.
 
 ### Acceptance Criteria
 
@@ -248,3 +248,4 @@ On a throwaway Postgres 17 outside the repository, then shut down. Nothing was r
   2. Compare each saved beneficiary's first, middle and last name with `correct_*` in the split CSV
 - **Expected:** 20 imported. Every beneficiary split as `correct_*`: surname prefixes (Dela, Delos, Del, De la, San, Sta., Sto.) and suffixes (Jr., III) stay with the last name, "LN, FN" is read in that order. Rows 22 (full middle name) and 26 (one word) get a warning naming the split. Added by the DoD audit, 2026-12-10
 - **Result (2026-12-10, `c2fdcab`, built `parseSheet` and `checkRow`, no database):** FAIL. Rows 13 to 28 (16 of 20) split wrongly, for example "Ana Dela Cruz" as first "Ana Dela", last "Cruz"; no warning on any row (audit F-9)
+- **Fix (2026-12-13):** the split now keeps surname prefixes and Jr. / III with the last name, reads "LN, FN", and warns on a one-word name or two given names with no initial. Covered by unit tests built from the examples above (`import-row.spec.ts`). File 8 is not in the shared test folder, so TC-15 is **not re-run yet**
