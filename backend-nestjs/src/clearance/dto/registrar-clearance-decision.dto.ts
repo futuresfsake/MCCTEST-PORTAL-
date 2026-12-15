@@ -5,6 +5,7 @@ import {
   IsNotEmpty,
   IsString,
   MaxLength,
+  NotContains,
   ValidateIf,
 } from 'class-validator';
 
@@ -41,5 +42,7 @@ export class RegistrarClearanceDecisionDto {
   @IsString()
   @IsNotEmpty({ message: 'A reason is required when rejecting a request' })
   @MaxLength(REGISTRAR_CLEARANCE_REMARKS_MAX)
+  // PostgreSQL refuses a NUL character in text (audit F-2): 400, not 500.
+  @NotContains('\u0000', { message: 'Remove the unsupported character' })
   remarks?: string;
 }

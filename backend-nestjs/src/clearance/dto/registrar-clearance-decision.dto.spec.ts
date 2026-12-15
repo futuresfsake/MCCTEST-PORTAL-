@@ -55,4 +55,26 @@ describe('RegistrarClearanceDecisionDto', () => {
       ]),
     );
   });
+  it.each(['REJECT', 'VALIDATE'])(
+    'refuses a NUL character in the remark on %s (F-2)',
+    async (action) => {
+      const dto = plainToInstance(RegistrarClearanceDecisionDto, {
+        ...base,
+        action,
+        remarks: 'Library slip\u0000 missing',
+      });
+
+      const errors = await validate(dto);
+      expect(errors).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            property: 'remarks',
+            constraints: expect.objectContaining({
+              notContains: 'Remove the unsupported character',
+            }),
+          }),
+        ]),
+      );
+    },
+  );
 });
