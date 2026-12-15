@@ -38,3 +38,17 @@ Run these on a test environment with test accounts. Do not create test data on t
 | UAT-MP-61-7 | PASS | 8.00 hours of 316.00 · 2.53 %, 2 / 4 Competent; Mark: nothing recorded, no outcomes; Maria Clara: "No assessments recorded yet." (T-51); no box ticked |
 | UAT-MP-61-8 | PASS | "Validated by the Trainer" and "Rejected by the Trainer" on trainer and trainee pages; badge "Waiting for the Registrar" |
 
+### Audit run on `dev` after the merge (2026-12-02, `337d775`)
+
+The 8 scenarios again on the merged code (MP-61 and MP-62 together), headless Edge on a throwaway database. See `shared/clearance-request/audit-dev-mp61-mp62.md`.
+
+| UAT | Audit run on `dev` | Notes |
+|---|---|---|
+| UAT-MP-61-1 | PASS | Maria Santos validated; left "Waiting for me" |
+| UAT-MP-61-2 | PASS | Validate disabled with three checks |
+| UAT-MP-61-3 | PASS | "Yes, reject" disabled until a reason is typed; saved with the reason |
+| UAT-MP-61-4 | PASS | History search "Santos" survives a reload; no trainee of another trainer; another trainer's request cannot be opened |
+| UAT-MP-61-5 | PASS | The trainee sees "Tools not returned" and "New request" |
+| UAT-MP-61-6 | PASS | No Validate or Reject on a decided request |
+| UAT-MP-61-7 | PASS | "8.00 hours. Of 316.00 program hours · 2.53 %", "2 / 4 learning outcomes Competent"; with nothing recorded "No attendance recorded yet." and "No assessments recorded yet."; no box ticked |
+| UAT-MP-61-8 | PASS | "Validated by the Trainer" and "Rejected by the Trainer" on trainer and trainee pages; badge "Waiting for the Registrar" |
