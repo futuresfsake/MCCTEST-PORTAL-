@@ -15,8 +15,9 @@ A record of decisions that affect Admin pages, with the reason for each, so the 
 | A-01 | 2026-12-06 | MP-44 | `.xls` files are refused with a message to save as `.xlsx` | OPEN |
 | A-02 | 2026-12-02 | MP-44 | Import rules 1 to 11 in `admin/data-import/acceptance.md` are applied as written | OPEN |
 | A-03 | 2026-12-06 | MP-44 | Imported trainees are stored as inactive user rows with the default password | DECIDED |
-| A-04 | 2026-12-06 | MP-44 | No batch or enrollment is created from the sheet | OPEN |
-| A-05 | 2026-12-06 | MP-44 | A re-enrolled imported trainee cannot log in yet | OPEN |
+| A-04 | 2026-12-06 | MP-44 | No batch or enrollment is created from the sheet; only the trainee's information is imported | DECIDED (confirmed 2026-12-15) |
+| A-05 | 2026-12-06 | MP-44 | A re-enrolled imported trainee cannot log in yet | SUPERSEDED by A-06 |
+| A-06 | 2026-12-15 | MP-44 | An imported trainee who is old and not currently enrolled is a historical record with no login account | DECIDED |
 
 ---
 
@@ -54,7 +55,7 @@ A record of decisions that affect Admin pages, with the reason for each, so the 
 - **Decision:** The training dates, schedule and hours are checked and shown, not saved. No batch or enrollment is created.
 - **Reason:** DI-9: the status comes from the system's records.
 - **Recorded in:** `admin/data-import/acceptance.md` (Decisions Made While Building, 3)
-- **Status:** OPEN until the product owner confirms that the old batches do not need to exist in the system.
+- **Status:** DECIDED. Confirmed on 2026-12-15 by the ticket owner (reporter of MP-44) in the PR #168 review: the import keeps only the trainee's information for now. The old batches do not need to exist in the system. The code follows it: no batch or enrollment is created (DoD audit 2026-12-15, DI-9 and TC-08).
 
 ## A-05. MP-44 re-enrolled imported trainees cannot log in
 
@@ -63,4 +64,14 @@ A record of decisions that affect Admin pages, with the reason for each, so the 
 - **Decision:** None yet. Enrolling an existing trainee does not switch the account on or show a password, so a re-enrolled imported trainee cannot log in.
 - **Reason:** The fix belongs to enrollment, outside MP-44.
 - **Recorded in:** `admin/data-import/acceptance.md`, PR #168
-- **Status:** OPEN.
+- **Status:** SUPERSEDED by A-06 (2026-12-15).
+
+## A-06. MP-44 imported trainees are historical records with no login
+
+- **Date:** 2026-12-15
+- **Who decided:** Ticket owner (reporter of MP-44), in the PR #168 review
+- **Decision:** A trainee imported from an old sheet who is not currently enrolled is a historical record. They get no login account: the user row stays switched off (`is_active = false`) and nobody is given a password. This is intended, not a gap.
+- **Reason:** The trainee is old and not enrolled, so there is nothing for them to log in to.
+- **Not decided here:** what happens to the account when such a trainee is enrolled again. That is enrollment's job, outside MP-44, and is still open there (audit finding F-7).
+- **Recorded in:** `admin/data-import/acceptance.md` (Decisions Made While Building, 2), `admin/data-import/audit-dod.md` (2026-12-15), PR #168
+- **Status:** DECIDED. The code follows it: imported accounts are saved switched off and their login is refused with 401 (DoD audit 2026-12-15).
