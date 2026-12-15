@@ -33,6 +33,8 @@ backlogs/
     enrollment/acceptance.md                     — MP-33: Admin Enrollments Module (IN PROGRESS)
     trainee-edit/acceptance.md                   — MP-42: Admin Edit Trainee, batch and program changes with history (BUILT, not merged)
     trainee-edit/audit-dod.md                    — MP-42 Definition of Done audit (2026-11-09, re-checked 2026-11-10): 21 PASS, 1 PARTIAL, one 500 bug (F-15), unit tests open. Merged into dev
+    data-import/acceptance.md                    — MP-44: Legacy Data Import from Excel (BUILT, PR #168 open; final audit 2026-12-15 on `5ed012b`: ready to merge into dev, 11 PASS, 1 PARTIAL (DI-1, `.xls`); test cases 15 of 15 PASS; UAT 10 PASS, 1 PARTIAL, audit run, not accepted). 12 criteria, 15 test cases
+    data-import/audit-dod.md                     — MP-44 Definition of Done audit, final (2026-12-15): ready to merge into dev. F-1 to F-4 and F-9 fixed and re-checked; open: A-01 and A-02 (product owner), F-5 test file documents, F-10 two weak unit tests, F-11 and F-12 low. Decisions: admin/decisions.md (A-04 confirmed, A-06 added)
     payments/acceptance.md                       — MP-25: Payments Module (30/30 PASS)
     inventory/acceptance.md                      — MP-35: Uniform Inventory (shared Admin and Registrar, ON DEV AND STAGING, not on main)
     notifications/acceptance.md                  — MP-54: Notification Bell, Admin Events (NOT STARTED)

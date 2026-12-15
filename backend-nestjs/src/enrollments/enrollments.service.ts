@@ -35,7 +35,7 @@ import {
 import { generateOrNumber } from '../payments/or-number';
 
 /** Initial portal password for new trainee accounts (shown once on the success screen). */
-const DEFAULT_TRAINEE_PASSWORD = 'traineedefault';
+export const DEFAULT_TRAINEE_PASSWORD = 'traineedefault';
 
 const ACTIVE_ENROLLMENT_STATUSES: enrollment_status_enum[] = [
   'PENDING',
@@ -134,7 +134,7 @@ export function localCalendarDay(date: Date, addYears = 0): Date {
 }
 
 /** Lowercase letters only: accents and ñ are folded, everything else is dropped. */
-function toUsernamePart(value: string): string {
+export function toUsernamePart(value: string): string {
   return value
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')

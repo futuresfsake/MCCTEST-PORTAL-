@@ -33,6 +33,7 @@ import { RegistrarWithdrawalModule } from './users/registrar/withdrawal/registra
 import { AdminWithdrawalModule } from './users/admin/withdrawal/admin-withdrawal.module';
 import { EncoderTraineesModule } from './users/encoder/trainee-information/trainees.module';
 import { TrainerModule } from './users/trainer/trainer.module';
+import { DataImportModule } from './users/admin/data-import/data-import.module';
 
 @Module({
   imports: [
@@ -75,6 +76,7 @@ import { TrainerModule } from './users/trainer/trainer.module';
     AdminWithdrawalModule,
     EncoderTraineesModule,
     TrainerModule,
+    DataImportModule,
   ],
 
   controllers: [SessionsController, AppController],
