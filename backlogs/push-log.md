@@ -26,7 +26,8 @@
 | 2026-10-20 | — | Dev sync merge (resolve conflicts in acceptance.md and push-log.md) | PR #27 `merge-dev-sync` | — |
 | 2026-10-20 | — | Dev merge (push log PRs #24–#27, announcements role permissions) | PR #28 `dev` | — |
 | 2026-10-20 | — | Staging → main (push log updates, role permissions table) | PR #29 `staging` | — |
-| 2026-10-22 | MP-39 | Trainer Announcements Module | PR #30 `trainerannouncements` | Sprint 3 |
+| 2026-10-22 | MP-44 | Legacy Data Import from Excel (Admin) | `feature/MP44-legacy-data-import` → `dev` (PR #168) | Aubrien Fuentes | PR open, not merged. 2026-12-15: decisions A-04 confirmed and A-06 added (`f52652b`), final Definition of Done audit on `5ed012b` (`admin/data-import/audit-dod.md`): ready to merge into `dev`; 11 PASS, 1 PARTIAL (DI-1, `.xls`, A-01); test cases 15 of 15; UAT 10 PASS, 1 PARTIAL, audit run, not accepted. Migration `20261206_data_import_history` not on Supabase yet (PM, after `20261205_clearance_history_kept`) |
+| MP-39 | Trainer Announcements Module | PR #30 `trainerannouncements` | Sprint 3 |
 | 2026-10-22 | MP-25 | Payments Module (admin + registrar) — backend + frontend | PR #34 `feature/MP-25` → `dev` | Sprint 3 |
 | 2026-11-03 | MP-50, MP-51 | Trainee Information for Trainer (own batches only, no insurance) and Encoder (all trainees), view-only | PR #39 `feature/MP-50-51-trainee-information-trainer-encoder` → `main` (merged straight to main), then synced to `dev` (PR #40), `staging` (PR #42) | Sprint 3 |
 | 2026-11-03 | — | Pre-staging audit fixes (sessions route guarded, chatbot throttle, debug logging removed, dependency updates, type and lint fixes) | PR #41 `fix/predeploy-audit-fixes` → `dev` → PR #42 `staging` | Sprint 3 |
