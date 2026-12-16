@@ -80,7 +80,7 @@ model batch {
   transfers_to            enrollment_transfers[]   @relation("enrollment_transfers_to_batch")
   enrollments             enrollments[]
   training_session        training_session[]
-  roster_export_logs roster_export_log[]
+  roster_export_logs      roster_export_log[]
 
   @@index([program_id], map: "idx_batch_program")
   @@index([batch_status], map: "idx_batch_status")
@@ -539,7 +539,7 @@ model programs {
   program_schedule                 program_schedule[]
   users_programs_created_byTousers users                      @relation("programs_created_byTousers", fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   users_programs_updated_byTousers users                      @relation("programs_updated_byTousers", fields: [updated_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  roster_export_logs roster_export_log[]
+  roster_export_logs               roster_export_log[]
 
   @@index([is_active], map: "idx_programs_active")
 }
@@ -809,7 +809,7 @@ model users {
   withdrawal_request                  withdrawal_request[]
   withdrawal_trainer_validations      withdrawal_request[]            @relation("withdrawal_trainer_validated_by")
   withdrawal_status_changes           withdrawal_status_history[]     @relation("withdrawal_history_changed_by")
-  roster_exports roster_export_log[]
+  roster_exports                      roster_export_log[]
 
   @@index([system_id(ops: raw("gin_trgm_ops"))], map: "idx_users_system_id_trgm", type: Gin)
   @@index([first_name(ops: raw("gin_trgm_ops"))], map: "idx_users_first_name_trgm", type: Gin)
@@ -875,9 +875,9 @@ model roster_export_log {
   included_inactive Boolean                  @default(false)
   exported_at       DateTime                 @default(now()) @db.Timestamptz(6)
 
-  users             users                    @relation(fields: [exported_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  batch             batch?                   @relation(fields: [batch_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  programs          programs?                @relation(fields: [program_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users    users     @relation(fields: [exported_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  batch    batch?    @relation(fields: [batch_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  programs programs? @relation(fields: [program_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([exported_by, exported_at(sort: Desc)], map: "idx_roster_export_log_exported_by")
   @@index([batch_id], map: "idx_roster_export_log_batch")

@@ -1,6 +1,5 @@
-
-import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import Header from "../../../../components/layout/Header";
 import Sidebar from "../../../../components/layout/Sidebar";
 import Footer from "../../../../components/layout/Footer";
@@ -74,13 +73,18 @@ export default function TrainerRecordsPage() {
   const [loadingPrograms, setLoadingPrograms] = useState(true);
   const [loadingRoster, setLoadingRoster] = useState(false);
   const [error, setError] = useState("");
+  const [retryLoad, setRetryLoad] = useState<(() => void) | null>(null);
   const [exportError, setExportError] = useState("");
   const [exporting, setExporting] = useState(false);
+  const [retryExport, setRetryExport] = useState<(() => Promise<void>) | null>(null);
 
   const [includeInactive, setIncludeInactive] = useState(false);
   const [searchInput, setSearchInput] = useState(
     searchParams.get("search") ?? "",
   );
+  useEffect(() => {
+    setSearchInput(searchParams.get("search") ?? "");
+  }, [searchParams]);
 
   const selectedBatchId = searchParams.get("batch") ?? "";
   const search = searchParams.get("search") ?? "";
@@ -102,71 +106,131 @@ export default function TrainerRecordsPage() {
     [programs, selectedBatchId],
   );
 
-  const updateParams = (updates: Record<string, string | null>) => {
-    const next = new URLSearchParams(searchParams);
+  const getEligibleCount = (item: {
+    eligibleTraineeCount: number;
+    inactiveTraineeCount: number;
+  }) =>
+    item.eligibleTraineeCount +
+    (includeInactive ? item.inactiveTraineeCount : 0);
 
-    Object.entries(updates).forEach(([key, value]) => {
-      if (value === null || value === "") {
-        next.delete(key);
-      } else {
-        next.set(key, value);
-      }
-    });
+  const canExportBatch =
+    selectedBatch !== undefined &&
+    getEligibleCount(selectedBatch) > 0;
 
-    setSearchParams(next);
-  };
+  const canExportProgram = (program: TrainerRecordProgram) =>
+    getEligibleCount(program) > 0;
 
-  useEffect(() => {
-    let active = true;
+  const updateParams = useCallback(
+    (updates: Record<string, string | null>) => {
+      const next = new URLSearchParams(searchParams);
 
-    const loadPrograms = async () => {
-      setLoadingPrograms(true);
-      setError("");
-
-      try {
-        const result = await trainerRecordsApi.getPrograms();
-
-        if (!active) return;
-
-        setPrograms(result);
-
-        const currentBatch = searchParams.get("batch");
-        const allBatches = result.flatMap((program) => program.batches);
-
-        if (
-          !currentBatch ||
-          !allBatches.some((batch) => batch.batchId === currentBatch)
-        ) {
-          if (allBatches.length > 0) {
-            setSearchParams(
-              (current) => {
-                const next = new URLSearchParams(current);
-                next.set("batch", allBatches[0].batchId);
-                return next;
-              },
-              { replace: true },
-            );
-          }
+      Object.entries(updates).forEach(([key, value]) => {
+        if (value === null || value === "") {
+          next.delete(key);
+        } else {
+          next.set(key, value);
         }
-      } catch (err) {
-        if (active) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : "Unable to load your assigned programs.",
+      });
+
+      setSearchParams(next);
+    },
+    [searchParams, setSearchParams],
+  );
+
+  const loadPrograms = useCallback(async () => {
+    setLoadingPrograms(true);
+    setError("");
+    setRetryLoad(null);
+
+    try {
+      const result = await trainerRecordsApi.getPrograms();
+      setPrograms(result);
+
+      const currentBatch = searchParams.get("batch");
+      const allBatches = result.flatMap((program) => program.batches);
+
+      if (
+        !currentBatch ||
+        !allBatches.some((batch) => batch.batchId === currentBatch)
+      ) {
+        if (allBatches.length > 0) {
+          setSearchParams(
+            (current) => {
+              const next = new URLSearchParams(current);
+              next.set("batch", allBatches[0].batchId);
+              return next;
+            },
+            { replace: true },
           );
         }
-      } finally {
-        if (active) setLoadingPrograms(false);
       }
-    };
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to load your assigned programs.",
+      );
+      setRetryLoad(() => () => void loadPrograms());
+    } finally {
+      setLoadingPrograms(false);
+    }
+  }, [searchParams, setSearchParams]);
 
+  useEffect(() => {
     void loadPrograms();
+  }, [loadPrograms]);
+
+  const loadRoster = useCallback(async (signal?: AbortSignal) => {
+    if (!selectedBatchId) {
+      setRoster(null);
+      setLoadingRoster(false);
+      return;
+    }
+
+    setLoadingRoster(true);
+    setError("");
+    setRetryLoad(null);
+
+    try {
+      const result = await trainerRecordsApi.getBatchRoster(
+        selectedBatchId,
+        {
+          page,
+          search,
+          status: status || undefined,
+        },
+        signal,
+      );
+
+      if (!signal?.aborted) {
+        setRoster(result);
+      }
+    } catch (err) {
+      if (signal?.aborted) return;
+
+      setRoster(null);
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to load the trainee roster.",
+      );
+      setRetryLoad(() => () => void loadRoster());
+    } finally {
+      if (!signal?.aborted) {
+        setLoadingRoster(false);
+      }
+    }
+  }, [selectedBatchId, page, search, status]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    void loadRoster(controller.signal);
 
     return () => {
-      active = false;
+      controller.abort();
     };
-  }, []);
+  }, [loadRoster]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -179,51 +243,7 @@ export default function TrainerRecordsPage() {
     }, 350);
 
     return () => window.clearTimeout(timer);
-  }, [searchInput, search]);
-
-  useEffect(() => {
-    if (!selectedBatchId) {
-      setRoster(null);
-      return;
-    }
-
-    let active = true;
-
-    const loadRoster = async () => {
-      setLoadingRoster(true);
-      setError("");
-
-      try {
-        const result = await trainerRecordsApi.getBatchRoster(
-          selectedBatchId,
-          {
-            page,
-            search,
-            status: status || undefined,
-          },
-        );
-
-        if (active) setRoster(result);
-      } catch (err) {
-        if (active) {
-          setRoster(null);
-          setError(
-            err instanceof Error
-              ? err.message
-              : "Unable to load the trainee roster.",
-          );
-        }
-      } finally {
-        if (active) setLoadingRoster(false);
-      }
-    };
-
-    void loadRoster();
-
-    return () => {
-      active = false;
-    };
-  }, [selectedBatchId, page, search, status]);
+  }, [searchInput, search, updateParams]);
 
   const selectBatch = (batchId: string) => {
     setSearchInput("");
@@ -241,6 +261,7 @@ export default function TrainerRecordsPage() {
 
     setExporting(true);
     setExportError("");
+    setRetryExport(null);
 
     try {
       const blob = await trainerRecordsApi.downloadBatchRoster(
@@ -256,6 +277,7 @@ export default function TrainerRecordsPage() {
       setExportError(
         err instanceof Error ? err.message : "Unable to export batch roster.",
       );
+      setRetryExport(() => handleBatchExport);
     } finally {
       setExporting(false);
     }
@@ -264,6 +286,7 @@ export default function TrainerRecordsPage() {
   const handleProgramExport = async (program: TrainerRecordProgram) => {
     setExporting(true);
     setExportError("");
+    setRetryExport(null);
 
     try {
       const blob = await trainerRecordsApi.downloadProgramRoster(
@@ -281,6 +304,7 @@ export default function TrainerRecordsPage() {
           ? err.message
           : "Unable to export program roster.",
       );
+      setRetryExport(() => () => handleProgramExport(program));
     } finally {
       setExporting(false);
     }
@@ -312,14 +336,36 @@ export default function TrainerRecordsPage() {
             </div>
 
             {error && (
-              <div className="mb-5 border border-red-200 bg-red-50 px-5 py-3 text-sm text-red-700">
-                {error}
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border border-red-200 bg-red-50 px-5 py-3 text-sm text-red-700">
+                <span>{error}</span>
+
+                {retryLoad && (
+                  <button
+                    type="button"
+                    onClick={retryLoad}
+                    disabled={loadingPrograms || loadingRoster}
+                    className="border border-red-300 px-3 py-1.5 font-semibold hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Retry Loading
+                  </button>
+                )}
               </div>
             )}
 
             {exportError && (
-              <div className="mb-5 border border-red-200 bg-red-50 px-5 py-3 text-sm text-red-700">
-                {exportError}
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border border-red-200 bg-red-50 px-5 py-3 text-sm text-red-700">
+                <span>{exportError}</span>
+
+                {retryExport && (
+                  <button
+                    type="button"
+                    onClick={() => void retryExport()}
+                    disabled={exporting}
+                    className="border border-red-300 px-3 py-1.5 font-semibold hover:bg-red-100 disabled:opacity-50"
+                  >
+                    Retry Export
+                  </button>
+                )}
               </div>
             )}
 
@@ -378,7 +424,7 @@ export default function TrainerRecordsPage() {
                           <button
                             type="button"
                             onClick={() => void handleProgramExport(program)}
-                            disabled={exporting || program.batches.length === 0}
+                            disabled={exporting || !canExportProgram(program)}
                             className="border border-blue-700 px-4 py-2 text-sm font-semibold text-blue-700 transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             Export Program PDF
@@ -459,7 +505,7 @@ export default function TrainerRecordsPage() {
                   <button
                     type="button"
                     onClick={() => void handleBatchExport()}
-                    disabled={!selectedBatch || exporting || loadingRoster}
+                    disabled={!canExportBatch || exporting}
                     className="bg-blue-800 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-900 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {exporting ? "Preparing PDF..." : "Export Batch PDF"}
@@ -536,7 +582,12 @@ export default function TrainerRecordsPage() {
                                     {trainee.rowNumber}
                                   </td>
                                   <td className="px-5 py-4 font-medium text-slate-900">
-                                    {trainee.name || "Not available"}
+                                    <Link
+                                      to={`/trainer/trainees/${trainee.traineeId}`}
+                                      className="text-blue-600 hover:text-blue-800 hover:underline"
+                                    >
+                                      {trainee.name || "Not available"}
+                                    </Link>
                                   </td>
                                   <td className="px-5 py-4 text-slate-600">
                                     {trainee.systemId || "Not available"}

@@ -39,6 +39,8 @@ CREATE TABLE "roster_export_log" (
         ON UPDATE NO ACTION
 );
 
+ALTER TABLE "roster_export_log" ENABLE ROW LEVEL SECURITY;
+
 -- Indexes
 CREATE INDEX "idx_roster_export_log_exported_by"
     ON "roster_export_log"("exported_by", "exported_at" DESC);

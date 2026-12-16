@@ -1,5 +1,5 @@
-
 import {
+  ConflictException,
   Controller,
   Get,
   Param,
@@ -43,11 +43,7 @@ export class RecordsController {
     @Query() query: RosterQueryDto,
     @Req() req: { user: AuthenticatedUser },
   ) {
-    return this.recordsService.getBatchRoster(
-      req.user.id,
-      batchId,
-      query,
-    );
+    return this.recordsService.getBatchRoster(req.user.id, batchId, query);
   }
 
   @Get('batches/:batchId/roster.pdf')
@@ -66,6 +62,12 @@ export class RecordsController {
       includeInactive,
     );
 
+    if (data.traineeCount === 0) {
+      throw new ConflictException(
+        'Cannot export a roster with no eligible trainees.',
+      );
+    }
+
     await this.recordsService.logExport(
       req.user.id,
       roster_export_scope_enum.BATCH,
@@ -74,16 +76,9 @@ export class RecordsController {
       batchId,
     );
 
-    const filename = this.createPdfFilename(
-      data.program.name,
-      data.batchName,
-    );
+    const filename = this.createPdfFilename(data.program.name, data.batchName);
 
-    this.rosterPdfService.streamBatch(
-      response,
-      data,
-      filename,
-    );
+    this.rosterPdfService.streamBatch(response, data, filename);
   }
 
   @Get('programs/:programId/roster.pdf')
@@ -102,6 +97,12 @@ export class RecordsController {
       includeInactive,
     );
 
+    if (data.traineeCount === 0) {
+      throw new ConflictException(
+        'Cannot export a roster with no eligible trainees.',
+      );
+    }
+
     await this.recordsService.logExport(
       req.user.id,
       roster_export_scope_enum.PROGRAM,
@@ -111,10 +112,7 @@ export class RecordsController {
       programId,
     );
 
-    const filename = this.createPdfFilename(
-      data.program.name,
-      'all-batches',
-    );
+    const filename = this.createPdfFilename(data.program.name, 'all-batches');
 
     this.rosterPdfService.streamProgram(
       response,
@@ -124,19 +122,16 @@ export class RecordsController {
     );
   }
 
-  private createPdfFilename(
-    programName: string,
-    batchName: string,
-  ): string {
-    const safeName = (value: string) =>
+  private createPdfFilename(programName: string, batchName: string): string {
+    const safeName = (value: string, fallback: string) =>
       value
         .normalize('NFKD')
         .replace(/[^a-zA-Z0-9]+/g, '-')
         .replace(/^-|-$/g, '')
-        .toLowerCase();
+        .toLowerCase() || fallback;
 
     const date = new Date().toISOString().slice(0, 10);
 
-    return `mcctest-${safeName(programName)}-${safeName(batchName)}-${date}.pdf`;
+    return `mcctest-${safeName(programName, 'program')}-${safeName(batchName, 'batch')}-${date}.pdf`;
   }
 }

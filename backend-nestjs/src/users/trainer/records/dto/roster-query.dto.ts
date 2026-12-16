@@ -4,6 +4,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -24,6 +25,9 @@ export class RosterQueryDto {
   @IsOptional()
   @IsString()
   @MaxLength(100)
+  @Matches(/^[^\u0000]*$/, {
+    message: 'Search must not contain null characters.',
+  })
   search?: string;
 
   @IsOptional()

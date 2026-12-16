@@ -8,8 +8,8 @@ const API_URL = configuredApiUrl.endsWith("/api")
   ? configuredApiUrl
   : `${configuredApiUrl}/api`;
 
-async function request<T>(path: string): Promise<T> {
-  const response = await apiFetch(`${API_URL}${path}`);
+async function request<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const response = await apiFetch(`${API_URL}${path}`, { signal });
   const body = await response.json().catch(() => null);
 
   if (!response.ok) {
@@ -27,18 +27,23 @@ export type TrainerRecordProgram = {
   programId: string;
   programName: string;
   programCode: string;
+  eligibleTraineeCount: number;
+  inactiveTraineeCount: number;
   batches: {
     batchId: string;
     batchName: string;
     startDate: string;
     endDate: string | null;
     status: "OPEN" | "ONGOING" | "CLOSED";
+    eligibleTraineeCount: number;
+    inactiveTraineeCount: number;
   }[];
 };
 
 export type TrainerRosterTrainee = {
   rowNumber: number;
   enrollmentId: string;
+  traineeId: string;
   name: string;
   systemId: string | null;
   enrollmentStatus:
@@ -72,6 +77,7 @@ export const trainerRecordsApi = {
   getBatchRoster: (
     batchId: string,
     query: TrainerRosterQuery = {},
+    signal?: AbortSignal,
   ) => {
     const params = new URLSearchParams();
 
@@ -83,6 +89,7 @@ export const trainerRecordsApi = {
 
     return request<TrainerRosterResponse>(
       `/trainer/records/batches/${encodeURIComponent(batchId)}/roster${queryString ? `?${queryString}` : ""}`,
+      signal,
     );
   },
 

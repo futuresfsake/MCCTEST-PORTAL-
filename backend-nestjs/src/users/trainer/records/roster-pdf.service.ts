@@ -1,11 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
 import type { Response } from 'express';
+import path from 'node:path';
 
 const ROSTER_PDF_LAYOUT = {
   size: 'A4' as const,
   layout: 'landscape' as const,
   margin: 36,
+};
+
+const ROSTER_PDF_FONTS = {
+  regular: path.resolve(__dirname, '../../../../assets/DejaVuSans.ttf'),
+  bold: path.resolve(__dirname, '../../../../assets/DejaVuSans-Bold.ttf'),
 };
 
 export interface RosterPdfTrainee {
@@ -40,12 +46,16 @@ export class RosterPdfService {
     },
     filename: string,
   ): void {
-    const doc = new PDFDocument(ROSTER_PDF_LAYOUT);
+    const doc = new PDFDocument({
+      ...ROSTER_PDF_LAYOUT,
+      bufferPages: true,
+    });
 
     this.setResponseHeaders(response, filename);
     doc.pipe(response);
 
     this.writeBatchSection(doc, batch, batch.program.name);
+    this.addPageNumbers(doc);
     doc.end();
   }
 
@@ -58,7 +68,10 @@ export class RosterPdfService {
     batches: RosterPdfBatch[],
     filename: string,
   ): void {
-    const doc = new PDFDocument(ROSTER_PDF_LAYOUT);
+    const doc = new PDFDocument({
+      ...ROSTER_PDF_LAYOUT,
+      bufferPages: true,
+    });
 
     this.setResponseHeaders(response, filename);
     doc.pipe(response);
@@ -71,13 +84,33 @@ export class RosterPdfService {
       this.writeBatchSection(doc, batch, program.name);
     });
 
+    this.addPageNumbers(doc);
     doc.end();
   }
 
-  private setResponseHeaders(
-    response: Response,
-    filename: string,
-  ): void {
+  private addPageNumbers(doc: InstanceType<typeof PDFDocument>): void {
+    const range = doc.bufferedPageRange();
+    const totalPages = range.count;
+
+    for (let index = 0; index < totalPages; index++) {
+      doc.switchToPage(range.start + index);
+
+      const margin = ROSTER_PDF_LAYOUT.margin;
+      const footerY = doc.page.height - margin + 8;
+
+      doc
+        .font(ROSTER_PDF_FONTS.regular)
+        .fontSize(8)
+        .fillColor('#666666')
+        .text(`Page ${index + 1} of ${totalPages}`, margin, footerY, {
+          width: doc.page.width - margin * 2,
+          align: 'right',
+          lineBreak: false,
+        });
+    }
+  }
+
+  private setResponseHeaders(response: Response, filename: string): void {
     response.setHeader('Content-Type', 'application/pdf');
     response.setHeader(
       'Content-Disposition',
@@ -91,7 +124,6 @@ export class RosterPdfService {
     programName: string,
   ): void {
     const margin = ROSTER_PDF_LAYOUT.margin;
-    const pageWidth = doc.page.width;
 
     const generatedAt = new Intl.DateTimeFormat('en-PH', {
       timeZone: 'Asia/Manila',
@@ -111,12 +143,10 @@ export class RosterPdfService {
       let y = margin;
 
       // Placeholder for the official MCCTEST logo.
-      doc
-        .rect(margin, y, 90, 38)
-        .stroke();
+      doc.rect(margin, y, 90, 38).stroke();
 
       doc
-        .font('Helvetica-Bold')
+        .font(ROSTER_PDF_FONTS.bold)
         .fontSize(13)
         .text('MCCTEST', margin + 8, y + 12, {
           width: 74,
@@ -124,25 +154,25 @@ export class RosterPdfService {
         });
 
       doc
-        .font('Helvetica-Bold')
+        .font(ROSTER_PDF_FONTS.bold)
         .fontSize(16)
         .text('TRAINEE RECORDS', margin + 105, y + 2);
 
       doc
-        .font('Helvetica')
+        .font(ROSTER_PDF_FONTS.regular)
         .fontSize(9)
         .text(`Generated: ${generatedAt}`, margin + 105, y + 23);
 
       y += 52;
 
-      doc.font('Helvetica-Bold').fontSize(10);
+      doc.font(ROSTER_PDF_FONTS.bold).fontSize(10);
       doc.text(`Program: ${programName}`, margin, y);
       y += 16;
 
       doc.text(`Batch: ${batch.batchName}`, margin, y);
       y += 16;
 
-      doc.font('Helvetica').fontSize(9);
+      doc.font(ROSTER_PDF_FONTS.regular).fontSize(9);
       doc.text(
         `Start Date: ${formatDate(batch.startDate)}    End Date: ${formatDate(batch.endDate)}`,
         margin,
@@ -181,7 +211,7 @@ export class RosterPdfService {
 
       doc.rect(x, y, tableWidth, 24).fill('#E8EEF5');
 
-      doc.fillColor('#000000').font('Helvetica-Bold').fontSize(8);
+      doc.fillColor('#000000').font(ROSTER_PDF_FONTS.bold).fontSize(8);
 
       columns.forEach((column) => {
         doc.text(column.label, x + 4, y + 8, {
@@ -197,7 +227,7 @@ export class RosterPdfService {
     let y = drawHeader();
     y = drawTableHeader(y);
 
-    doc.font('Helvetica').fontSize(8).fillColor('#000000');
+    doc.font(ROSTER_PDF_FONTS.regular).fontSize(8).fillColor('#000000');
 
     if (batch.trainees.length === 0) {
       doc.text('No trainees found for this batch.', margin, y + 10);
@@ -211,38 +241,42 @@ export class RosterPdfService {
         trainee.systemId || 'Not available',
         trainee.enrollmentStatus,
         trainee.contactNumber || 'Not available',
-        trainee.hoursCompleted === null
-          ? '-'
-          : `${trainee.hoursCompleted}`,
+        trainee.hoursCompleted === null ? '-' : `${trainee.hoursCompleted}`,
       ];
 
-      const rowHeight = 30;
+      doc.font(ROSTER_PDF_FONTS.regular).fontSize(8);
 
-      if (y + rowHeight > doc.page.height - margin) {
+      // Calculate the height required by the tallest cell.
+      const contentHeight = Math.max(
+        ...values.map((value, index) =>
+          doc.heightOfString(value, {
+            width: columns[index].width - 8,
+          }),
+        ),
+      );
+
+      const rowHeight = Math.max(30, contentHeight + 12);
+
+      // Leave space for the footer.
+      if (y + rowHeight > doc.page.height - margin - 18) {
         doc.addPage();
         y = drawHeader();
         y = drawTableHeader(y);
-        doc.font('Helvetica').fontSize(8).fillColor('#000000');
+        doc.font(ROSTER_PDF_FONTS.regular).fontSize(8);
       }
 
       let x = margin;
 
       columns.forEach((column, index) => {
-        doc
-          .rect(x, y, column.width, rowHeight)
-          .strokeColor('#CCCCCC')
-          .stroke();
+        doc.rect(x, y, column.width, rowHeight).strokeColor('#CCCCCC').stroke();
 
-        doc.fillColor('#000000').text(
-          values[index],
-          x + 4,
-          y + 8,
-          {
+        doc
+          .fillColor('#000000')
+          .font(ROSTER_PDF_FONTS.regular)
+          .fontSize(8)
+          .text(values[index], x + 4, y + 6, {
             width: column.width - 8,
-            height: rowHeight - 10,
-            ellipsis: true,
-          },
-        );
+          });
 
         x += column.width;
       });
