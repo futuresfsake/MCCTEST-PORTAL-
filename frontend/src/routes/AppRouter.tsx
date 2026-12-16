@@ -59,6 +59,7 @@ import TrainerTraineesPage from '../pages/users/trainer/trainee-information/Trai
 import TrainerTraineeProfilePage from '../pages/users/trainer/trainee-information/TrainerTraineeProfilePage'
 import EncoderTraineesPage from '../pages/users/encoder/trainee-information/EncoderTraineesPage'
 import EncoderTraineeProfilePage from '../pages/users/encoder/trainee-information/EncoderTraineeProfilePage'
+import TrainerRecordsPage from '../pages/users/trainer/records/TrainerRecordsPage'
 
 function AppRouter() {
 return ( <Routes>
@@ -462,6 +463,14 @@ return ( <Routes>
     element={
       <ProtectedRoute allowedRoles={['TRAINER']}>
         <TrainerTraineeProfilePage />
+      </ProtectedRoute>
+    }
+  />
+  <Route
+    path="/trainer/records"
+    element={
+      <ProtectedRoute allowedRoles={['TRAINER']}>
+        <TrainerRecordsPage />
       </ProtectedRoute>
     }
   />
